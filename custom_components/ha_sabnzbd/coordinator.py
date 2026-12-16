@@ -26,7 +26,6 @@ type SabnzbdConfigEntry = ConfigEntry[SabnzbdData]
 
 UPDATE_INTERVAL_QUEUE = timedelta(seconds=30)
 UPDATE_INTERVAL_SERVER_STATS = timedelta(seconds=60)
-# SABnzbd itself checks for a new release once a day.
 UPDATE_INTERVAL_RELEASE = timedelta(hours=1)
 
 
