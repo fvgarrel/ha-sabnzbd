@@ -138,5 +138,21 @@
     "unsupported_version": {
       "message": "SABnzbd 4.0 oder neuer wird benötigt."
     }
+  },
+  "services": {
+    "get_queue": {
+      "description": "Ruft die Aufträge in der Warteschlange eines SABnzbd-Servers mit ihrem Fortschritt ab.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Der SABnzbd-Server, dessen Warteschlange abgerufen wird.",
+          "name": "SABnzbd-Server"
+        },
+        "limit": {
+          "description": "Höchstzahl der zurückgegebenen Aufträge, vom Anfang der Warteschlange. Ohne Angabe werden alle Aufträge zurückgegeben.",
+          "name": "Limit"
+        }
+      },
+      "name": "Warteschlange abrufen"
+    }
   }
 }

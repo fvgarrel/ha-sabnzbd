@@ -53,5 +53,10 @@
         "default": "mdi:download"
       }
     }
+  },
+  "services": {
+    "get_queue": {
+      "service": "mdi:tray-full"
+    }
   }
 }

@@ -138,5 +138,21 @@
     "unsupported_version": {
       "message": "SABnzbd 4.0 or newer is required."
     }
+  },
+  "services": {
+    "get_queue": {
+      "description": "Gets the jobs in the queue of a SABnzbd server with their progress.",
+      "fields": {
+        "config_entry_id": {
+          "description": "The SABnzbd server to get the queue of.",
+          "name": "SABnzbd server"
+        },
+        "limit": {
+          "description": "Maximum number of jobs to return, from the top of the queue. Without it, all jobs are returned.",
+          "name": "Limit"
+        }
+      },
+      "name": "Get queue"
+    }
   }
 }
