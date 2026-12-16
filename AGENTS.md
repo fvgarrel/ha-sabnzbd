@@ -39,7 +39,10 @@ APIs, dependencies or recommended patterns), propose the change, but do not make
   the action and its response, and the config entry format stable. A change to the config entry data needs
   a new entry version and a migration.
 - Entries from the user flow have no unique ID, entries from SSDP have the UDN of the server. Duplicates are
-  found by the saved URL, which is always the URL the client reports in `server_url`.
+  found by the saved URL, which is always the URL the client reports in `server_url`, and by the saved API
+  key, which SABnzbd creates randomly for each installation. A discovered server is a duplicate if an entry
+  has its host and port. A discovered entry follows its server to another port or scheme on the same host
+  once the saved API key works there.
 - Only SABnzbd 4.0 or newer is supported. Do not add code for older versions.
 
 ## aiosab

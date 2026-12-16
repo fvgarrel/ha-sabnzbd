@@ -50,11 +50,12 @@ rules:
   devices: done
   diagnostics: done
   discovery-update-info:
-    status: exempt
+    status: done
     comment: |
-      SABnzbd announces no stable identifier. The UDN of its SSDP
-      announcements is derived from its host name and IP address, so a
-      server with a new address cannot be recognized, and the API has no ID.
+      The UDN that SABnzbd announces with SSDP is derived from its host name
+      and IP address, so it only recognizes a server on the same address.
+      When that server announces another port or scheme, the URL of the
+      entry is updated after the stored API key is accepted there.
   discovery: done
   docs-data-update: done
   docs-examples: done

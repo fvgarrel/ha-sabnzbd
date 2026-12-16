@@ -9,7 +9,10 @@ from pytest_homeassistant.common import MockConfigEntry
 from yarl import URL
 
 from custom_components.ha_sabnzbd.aiosab import (
+    AccessDenial,
+    SabnzbdApiError,
     SabnzbdAuthenticationError,
+    SabnzbdCertificateError,
     SabnzbdConnectionError,
     SabnzbdForbiddenError,
     SabnzbdNzbKeyError,
@@ -17,7 +20,7 @@ from custom_components.ha_sabnzbd.aiosab import (
     SabnzbdUnsupportedVersionError,
 )
 from custom_components.ha_sabnzbd.const import DOMAIN
-from homeassistant.config_entries import SOURCE_SSDP, SOURCE_USER
+from homeassistant.config_entries import SOURCE_IGNORE, SOURCE_SSDP, SOURCE_USER
 from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -33,7 +36,8 @@ from homeassistant.helpers.service_info.ssdp import (
 from .const import SERVER_URL, USER_INPUT_ONE, USER_INPUT_REAUTH, USER_INPUT_TWO
 
 ENTRY_TITLE = "SABnzbd @ sabnzbd.example.com:8080"
-UDN = "uuid:c6c1e2b1-0d7e-3b4f-9a63-3f0c4e1d2a5b"
+UNIQUE_ID = "c6c1e2b1-0d7e-3b4f-9a63-3f0c4e1d2a5b"
+UDN = f"uuid:{UNIQUE_ID}"
 DISCOVERY_INPUT = {CONF_API_KEY: USER_INPUT_ONE[CONF_API_KEY], CONF_VERIFY_SSL: True}
 
 SSDP_INFO = SsdpServiceInfo(
@@ -54,19 +58,33 @@ SSDP_INFO = SsdpServiceInfo(
 # Initialization errors and the errors the forms show for them.
 INITIALIZE_ERRORS = [
     (SabnzbdConnectionError(), {CONF_URL: "cannot_connect"}),
+    (SabnzbdCertificateError(), {"base": "invalid_certificate"}),
     (SabnzbdNzbKeyError(), {CONF_API_KEY: "nzb_key"}),
     (SabnzbdAuthenticationError(), {CONF_API_KEY: "invalid_api_key"}),
     (SabnzbdForbiddenError(), {"base": "forbidden"}),
+    (
+        SabnzbdForbiddenError(reason=AccessDenial.EXTERNAL_ACCESS),
+        {"base": "external_access_denied"},
+    ),
+    (
+        SabnzbdForbiddenError(reason=AccessDenial.HOSTNAME),
+        {"base": "hostname_denied"},
+    ),
     (SabnzbdUnsupportedVersionError(), {CONF_URL: "unsupported_version"}),
+    (SabnzbdApiError(detail="Not implemented"), {CONF_URL: "cannot_connect"}),
     (SabnzbdResponseError(), {CONF_URL: "cannot_connect"}),
     (Exception("BOOM!"), {"base": "unknown"}),
 ]
 INITIALIZE_ERROR_IDS = [
     "cannot_connect",
+    "invalid_certificate",
     "nzb_key",
     "invalid_api_key",
     "forbidden",
+    "external_access_denied",
+    "hostname_denied",
     "unsupported_version",
+    "api_error",
     "response_error",
     "unknown",
 ]
@@ -157,6 +175,22 @@ async def test_config_flow_host(
         "nas.example.org:9090",
         USER_INPUT_ONE[CONF_API_KEY],
     )
+
+
+async def test_config_flow_strips_api_key(
+    hass: HomeAssistant, mock_sabnzbd_client: MagicMock
+) -> None:
+    """Test the API key is saved without the spaces around it."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {**USER_INPUT_ONE, CONF_API_KEY: f" {USER_INPUT_ONE[CONF_API_KEY]}\n"},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {**USER_INPUT_ONE, CONF_URL: SERVER_URL}
 
 
 async def test_config_flow_title_default_port(
@@ -276,6 +310,26 @@ async def test_config_already_exists_server_url(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         {**USER_INPUT_TWO, CONF_URL: "sabnzbd.example.com:8080"},
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    mock_sabnzbd.initialize.assert_called_once()
+
+
+async def test_config_already_exists_api_key(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_sabnzbd: AsyncMock
+) -> None:
+    """Test a server reached by another URL is recognized by its API key."""
+    mock_config_entry.add_to_hass(hass)
+    mock_sabnzbd.server_url = URL("https://nas.example.org/sabnzbd/")
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {**USER_INPUT_TWO, CONF_API_KEY: f" {USER_INPUT_ONE[CONF_API_KEY]} "},
     )
 
     assert result["type"] is FlowResultType.ABORT
@@ -470,11 +524,35 @@ async def test_reconfigure_already_exists_server_url(
     mock_sabnzbd.initialize.assert_called_once()
 
 
+async def test_reconfigure_already_exists_api_key(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_sabnzbd: AsyncMock
+) -> None:
+    """Test reconfiguring aborts with the API key of another entry."""
+    mock_config_entry.add_to_hass(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=USER_INPUT_TWO)
+    entry.add_to_hass(hass)
+    mock_sabnzbd.server_url = URL("https://nas.example.org/sabnzbd/")
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {**USER_INPUT_TWO, CONF_API_KEY: USER_INPUT_ONE[CONF_API_KEY]},
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data == USER_INPUT_TWO
+
+
 async def test_ssdp_discovery(
     hass: HomeAssistant,
     mock_sabnzbd_client: MagicMock,
 ) -> None:
-    """Test a server announced with SSDP is added with its API key."""
+    """Test a server announced with SSDP is added with its API key.
+
+    An entry of another server does not stop the discovery.
+    """
+    MockConfigEntry(domain=DOMAIN, data=USER_INPUT_TWO).add_to_hass(hass)
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
     )
@@ -492,7 +570,7 @@ async def test_ssdp_discovery(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == ENTRY_TITLE
     assert result["data"] == {**USER_INPUT_ONE, CONF_URL: SERVER_URL}
-    assert result["result"].unique_id == "c6c1e2b1-0d7e-3b4f-9a63-3f0c4e1d2a5b"
+    assert result["result"].unique_id == UNIQUE_ID
     assert mock_sabnzbd_client.call_args.args == (
         SERVER_URL,
         USER_INPUT_ONE[CONF_API_KEY],
@@ -506,7 +584,7 @@ async def test_ssdp_discovery(
             _ssdp_info(
                 **{ATTR_UPNP_PRESENTATION_URL: "https://192.0.2.5:9090/sabnzbd"}
             ),
-            "https://192.0.2.5:9090/sabnzbd/",
+            "https://192.0.2.5:9090/",
         ),
         (_ssdp_info(**{ATTR_UPNP_PRESENTATION_URL: None}), SERVER_URL),
     ],
@@ -515,7 +593,11 @@ async def test_ssdp_discovery(
 async def test_ssdp_discovery_url(
     hass: HomeAssistant, discovery_info: SsdpServiceInfo, url: str
 ) -> None:
-    """Test the URL of the server comes from its description or announcement."""
+    """Test the URL of the server comes from its description or announcement.
+
+    SABnzbd also serves its web interface at the root, which works whatever
+    its url_base is.
+    """
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_SSDP}, data=discovery_info
     )
@@ -562,14 +644,23 @@ async def test_ssdp_discovery_invalid(
     assert result["reason"] == "invalid_discovery_info"
 
 
+@pytest.mark.parametrize(
+    "url",
+    [SERVER_URL, "https://nas.example.org/sabnzbd/"],
+    ids=["same_url", "other_host"],
+)
 async def test_ssdp_discovery_unique_id_configured(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+    hass: HomeAssistant, mock_sabnzbd: AsyncMock, url: str
 ) -> None:
-    """Test a server added from an earlier announcement is not offered again."""
+    """Test a server added from an earlier announcement is not offered again.
+
+    The URL of the entry is kept if the server announces the same one or
+    another host, without a request to the server.
+    """
     entry = MockConfigEntry(
         domain=DOMAIN,
-        data=USER_INPUT_TWO,
-        unique_id="c6c1e2b1-0d7e-3b4f-9a63-3f0c4e1d2a5b",
+        data={**USER_INPUT_TWO, CONF_URL: url},
+        unique_id=UNIQUE_ID,
     )
     entry.add_to_hass(hass)
 
@@ -579,15 +670,91 @@ async def test_ssdp_discovery_unique_id_configured(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
-    # The URL is not changed: the user may have chosen another one.
-    assert entry.data == USER_INPUT_TWO
+    assert entry.data == {**USER_INPUT_TWO, CONF_URL: url}
+    mock_sabnzbd.initialize.assert_not_called()
 
 
-async def test_ssdp_discovery_url_configured(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+@pytest.mark.parametrize(
+    "url",
+    ["http://sabnzbd.example.com:9090/", "https://sabnzbd.example.com:8080/"],
+    ids=["port", "scheme"],
+)
+async def test_ssdp_discovery_updates_url(
+    hass: HomeAssistant, mock_sabnzbd_client: MagicMock, url: str
 ) -> None:
-    """Test a server added by its URL is not offered again."""
-    mock_config_entry.add_to_hass(hass)
+    """Test a discovered entry follows its server to another port or scheme."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**USER_INPUT_ONE, CONF_URL: url},
+        unique_id=UNIQUE_ID,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data == {**USER_INPUT_ONE, CONF_URL: SERVER_URL}
+    assert mock_sabnzbd_client.call_args.args == (
+        SERVER_URL,
+        USER_INPUT_ONE[CONF_API_KEY],
+    )
+
+
+async def test_ssdp_discovery_keeps_url_for_other_server(
+    hass: HomeAssistant, mock_sabnzbd: AsyncMock
+) -> None:
+    """Test the URL is kept if the key of the entry fails at the new port.
+
+    Other SABnzbd servers on the same host announce the same UDN.
+    """
+    url = "http://sabnzbd.example.com:9090/"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**USER_INPUT_ONE, CONF_URL: url},
+        unique_id=UNIQUE_ID,
+    )
+    entry.add_to_hass(hass)
+    mock_sabnzbd.initialize.side_effect = SabnzbdAuthenticationError()
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data == {**USER_INPUT_ONE, CONF_URL: url}
+
+
+async def test_ssdp_discovery_ignored(
+    hass: HomeAssistant, mock_sabnzbd: AsyncMock
+) -> None:
+    """Test an ignored server is not offered again and gets no request."""
+    MockConfigEntry(
+        domain=DOMAIN, data={}, unique_id=UNIQUE_ID, source=SOURCE_IGNORE
+    ).add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    mock_sabnzbd.initialize.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [SERVER_URL, "http://sabnzbd.example.com:8080/sabnzbd/"],
+    ids=["same_url", "url_base"],
+)
+async def test_ssdp_discovery_url_configured(hass: HomeAssistant, url: str) -> None:
+    """Test a server added by its host and port is not offered again."""
+    MockConfigEntry(domain=DOMAIN, data={**USER_INPUT_ONE, CONF_URL: url}).add_to_hass(
+        hass
+    )
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
@@ -605,6 +772,23 @@ async def test_ssdp_discovery_server_url_configured(
         DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
     )
     mock_config_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], DISCOVERY_INPUT
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_ssdp_discovery_api_key_configured(hass: HomeAssistant) -> None:
+    """Test confirming aborts if an entry has the API key of the server."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
+    )
+    MockConfigEntry(
+        domain=DOMAIN, data={**USER_INPUT_TWO, **DISCOVERY_INPUT}
+    ).add_to_hass(hass)
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], DISCOVERY_INPUT

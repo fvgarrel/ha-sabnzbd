@@ -53,7 +53,8 @@ the built-in integration.
 | API key | The API key from **Config → General → Security** in SABnzbd. The NZB key on the same page does not work. |
 | Verify SSL certificate | Turn it off if SABnzbd uses HTTPS with a self-signed certificate, which is its default for HTTPS. |
 
-Each SABnzbd server can be added once. To change the URL, the API key or the certificate check later, open
+Each SABnzbd server can be added once; a server with the same URL or API key is rejected. To change the URL,
+the API key or the certificate check later, open
 the entry under **Settings → Devices & services → SABnzbd** and select **Reconfigure**. If SABnzbd rejects the
 API key, for example after you generated a new one, Home Assistant asks for the new key.
 
@@ -64,6 +65,9 @@ SABnzbd announces itself in the local network with SSDP, and Home Assistant show
 `enable_broadcast` option of SABnzbd (**Config → Specials**, on by default) and SABnzbd in the same network
 as Home Assistant. SABnzbd in a Docker container with a bridge network is usually not discovered; add it by
 its address then.
+
+When a discovered server announces another port or switches between HTTP and HTTPS, the integration checks
+the saved API key at the new address and updates the entry.
 
 ## Entities
 
@@ -224,9 +228,11 @@ rejected during setup, and a configured server that is downgraded raises a repai
   integration.
 - The speed limit is a percentage of the **Maximum line speed** in **Config → General** of SABnzbd. Without a
   maximum line speed, SABnzbd ignores the limit and shows a warning.
-- SABnzbd announces no stable ID: the ID in its SSDP announcement changes with its IP address. After an
-  address change, a discovered server is offered again, and the existing entry needs the new address
-  through **Reconfigure**. A fixed IP address or a host name avoids this.
+- SABnzbd announces no stable ID: the ID in its SSDP announcement changes with its host name and IP
+  address. After an address change, a discovered server is offered again, and the existing entry needs the
+  new address through **Reconfigure**. A fixed IP address or a host name avoids this.
+- Several SABnzbd servers on the same host announce the same ID, so only one of them is discovered. Add the
+  others by their address.
 - The integration does not add NZB files and does not show the history of SABnzbd.
 
 ## Troubleshooting
