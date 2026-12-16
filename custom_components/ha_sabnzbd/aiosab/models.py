@@ -104,6 +104,14 @@ def _optional_name(value: object) -> str | None:
     return None if name in ("", "None", "*") else name
 
 
+def _optional_text(value: object) -> str | None:
+    """Return a text, or None for an empty text.
+
+    For optional fields, null becomes None before this is called.
+    """
+    return _strict_str(value) or None
+
+
 def _timestamp(value: object) -> datetime | None:
     """Return a Unix timestamp as an aware datetime in UTC.
 
@@ -342,3 +350,22 @@ class ServerStats(SabnzbdModel):
     week: int
     day: int
     servers: dict[str, ServerStatistics]
+
+
+@dataclass(frozen=True, kw_only=True)
+class FullStatus(SabnzbdModel):
+    """Response of the fullstatus mode, with the fields this client uses.
+
+    SABnzbd checks daily for a new release, unless its option "Check for New
+    Release" is off, and the first time ten minutes after it starts. Until
+    then, and without a newer release, new_release is None.
+    """
+
+    version: str
+    # The newer release, such as "5.3.0" or "5.3.0RC1" if SABnzbd also looks
+    # for test releases.
+    new_release: str | None = field(metadata=field_options(deserialize=_optional_text))
+    # The page of the newer release.
+    new_release_url: str | None = field(
+        metadata=field_options(alias="new_rel_url", deserialize=_optional_text)
+    )

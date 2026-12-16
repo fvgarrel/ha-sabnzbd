@@ -23,7 +23,7 @@ from .exceptions import (
     SabnzbdResponseError,
     SabnzbdUnsupportedVersionError,
 )
-from .models import JobPriority, JobStatus, Queue, ServerStats, parse_model
+from .models import FullStatus, JobPriority, JobStatus, Queue, ServerStats, parse_model
 
 _LOGGER = logging.getLogger(__package__)
 
@@ -298,6 +298,31 @@ class SabnzbdClient:
     async def server_stats(self) -> ServerStats:
         """Return the bytes downloaded from the news servers."""
         return parse_model(ServerStats, await self._call("server_stats"))
+
+    async def full_status(self) -> FullStatus:
+        """Return the status of SABnzbd, such as a newer release it found.
+
+        The dashboard is left out, since SABnzbd looks up the public IP
+        addresses and tests DNS for it.
+        """
+        return parse_model(
+            FullStatus,
+            _member(await self._call("fullstatus", {"skip_dashboard": 1}), "status"),
+        )
+
+    async def release_check_enabled(self) -> bool:
+        """Return whether SABnzbd checks for new releases.
+
+        That is the option "Check for New Release" in Config > General.
+        """
+        data = await self._call(
+            "get_config", {"section": "misc", "keyword": "check_new_rel"}
+        )
+        value = _member(_member(_member(data, "config"), "misc"), "check_new_rel")
+        if isinstance(value, bool) or not isinstance(value, int):
+            msg = f"Expected a number for 'check_new_rel', got {value!r:.100}"
+            raise SabnzbdResponseError(msg)
+        return value != 0
 
     async def pause(self, duration: timedelta | None = None) -> None:
         """Pause the downloader.

@@ -38,6 +38,8 @@ After a successful `initialize()`, `base_url` and `server_url` hold the URL that
 | `version()` | `version` | The version of SABnzbd; needs no API key |
 | `queue(start=, limit=, search=, categories=, priorities=, statuses=, nzo_ids=)` | `queue` | `Queue`: the state of the downloader and the jobs |
 | `server_stats()` | `server_stats` | `ServerStats`: downloaded bytes in total, this month, week and day, by server |
+| `full_status()` | `fullstatus` | `FullStatus`: the version and a newer release that SABnzbd found, without the dashboard |
+| `release_check_enabled()` | `get_config` `misc` `check_new_rel` | Whether SABnzbd checks for new releases (Config → General → Check for New Release) |
 | `pause()`, `pause(timedelta(minutes=30))` | `pause`, `config` `set_pause` | Pauses the downloader, with a duration it resumes after it |
 | `resume()` | `resume` | Resumes the downloader, also during a timed pause |
 | `set_speed_limit(50)` | `config` `speedlimit` | Limits the speed to a percentage of the maximum line speed set in SABnzbd; `0` removes the limit |

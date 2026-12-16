@@ -18,6 +18,7 @@ from .exceptions import (
 )
 from .models import (
     DownloaderStatus,
+    FullStatus,
     JobPriority,
     JobStatus,
     Queue,
@@ -31,6 +32,7 @@ __all__ = [
     "MIN_VERSION",
     "AccessDenial",
     "DownloaderStatus",
+    "FullStatus",
     "JobPriority",
     "JobStatus",
     "Queue",

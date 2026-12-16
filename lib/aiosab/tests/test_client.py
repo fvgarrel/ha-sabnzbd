@@ -7,6 +7,7 @@ import aiohttp
 from aiosab import (
     AccessDenial,
     DownloaderStatus,
+    FullStatus,
     JobPriority,
     JobStatus,
     Queue,
@@ -557,6 +558,107 @@ async def test_server_stats(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None
             ),
         },
     )
+
+
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        (
+            "fullstatus.json",
+            FullStatus(
+                version="5.2.0",
+                new_release="5.3.0",
+                new_release_url="https://github.com/sabnzbd/sabnzbd/releases/tag/5.3.0",
+            ),
+        ),
+        (
+            "fullstatus_4_0.json",
+            FullStatus(version="4.0.0", new_release=None, new_release_url=None),
+        ),
+    ],
+    ids=["5.2_new_release", "4.0"],
+)
+async def test_full_status(
+    client: SabnzbdClient,
+    sabnzbd: MockSabnzbd,
+    fixture: str,
+    expected: FullStatus,
+) -> None:
+    """The status holds the version and a newer release, without the dashboard."""
+    sabnzbd.reply("fullstatus", load_fixture(fixture))
+
+    assert await client.full_status() == expected
+
+    request = sabnzbd.requests_of("fullstatus")[0]
+    assert request.query["skip_dashboard"] == "1"
+    assert "calculate_performance" not in request.query
+
+
+async def test_full_status_empty_release(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd
+) -> None:
+    """An empty release is no release."""
+    payload = load_fixture("fullstatus.json")
+    payload["status"].update(new_release="", new_rel_url="")
+    sabnzbd.reply("fullstatus", payload)
+
+    status = await client.full_status()
+
+    assert status.new_release is None
+    assert status.new_release_url is None
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"status": {"version": "5.2.0", "new_release": 5, "new_rel_url": None}},
+        {"status": {"version": "5.2.0"}},
+        {"version": "5.2.0"},
+    ],
+    ids=["wrong_type", "missing_field", "no_status"],
+)
+async def test_full_status_unexpected(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, payload: dict[str, Any]
+) -> None:
+    """An unexpected status raises a response error."""
+    sabnzbd.reply("fullstatus", payload)
+
+    with pytest.raises(SabnzbdResponseError):
+        await client.full_status()
+
+
+@pytest.mark.parametrize(("value", "expected"), [(0, False), (1, True), (2, True)])
+async def test_release_check_enabled(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, value: int, expected: bool
+) -> None:
+    """The release check is on for stable and for test releases."""
+    sabnzbd.reply("get_config", {"config": {"misc": {"check_new_rel": value}}})
+
+    assert await client.release_check_enabled() is expected
+
+    request = sabnzbd.requests_of("get_config")[0]
+    assert request.query["section"] == "misc"
+    assert request.query["keyword"] == "check_new_rel"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"config": {"misc": {"check_new_rel": "1"}}},
+        {"config": {"misc": {"check_new_rel": True}}},
+        {"config": {"misc": {}}},
+        {"config": {}},
+    ],
+    ids=["text", "bool", "missing_option", "missing_section"],
+)
+async def test_release_check_enabled_unexpected(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, payload: dict[str, Any]
+) -> None:
+    """An unexpected configuration raises a response error."""
+    sabnzbd.reply("get_config", payload)
+
+    with pytest.raises(SabnzbdResponseError):
+        await client.release_check_enabled()
 
 
 async def test_pause(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
