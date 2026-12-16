@@ -45,11 +45,12 @@ rules:
   devices: done
   diagnostics: done
   discovery-update-info:
-    status: todo
-    comment: Depends on discovery.
-  discovery:
-    status: todo
-    comment: SABnzbd announces itself in the local network with SSDP.
+    status: exempt
+    comment: |
+      SABnzbd announces no stable identifier. The UDN of its SSDP
+      announcements is derived from its host name and IP address, so a
+      server with a new address cannot be recognized, and the API has no ID.
+  discovery: done
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done

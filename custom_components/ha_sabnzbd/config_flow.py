@@ -10,6 +10,12 @@ from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service_info.ssdp import (
+    ATTR_UPNP_FRIENDLY_NAME,
+    ATTR_UPNP_PRESENTATION_URL,
+    ATTR_UPNP_UDN,
+    SsdpServiceInfo,
+)
 
 from .aiosab import (
     SabnzbdAuthenticationError,
@@ -19,6 +25,7 @@ from .aiosab import (
     SabnzbdForbiddenError,
     SabnzbdNzbKeyError,
     SabnzbdUnsupportedVersionError,
+    server_url_of,
 )
 from .const import DOMAIN, LOGGER
 
@@ -30,13 +37,26 @@ STEP_USER_DATA_SCHEMA = probatio.Schema(
     }
 )
 
+STEP_DISCOVERY_DATA_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(probatio.Secret(CONF_API_KEY)): str,
+        probatio.Required(CONF_VERIFY_SSL, default=True): bool,
+    }
+)
+
 STEP_REAUTH_DATA_SCHEMA = probatio.Schema(
     {probatio.Required(probatio.Secret(CONF_API_KEY)): str}
 )
 
+# Where SSDP announcements of SABnzbd point to; the URL of the server is
+# this suffix less.
+DESCRIPTION_PATH = "/description.xml"
+
 
 class SabnzbdConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for SABnzbd."""
+
+    _discovered_url: str
 
     @override
     async def async_step_user(
@@ -57,6 +77,63 @@ class SabnzbdConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user", data_schema=STEP_USER_DATA_SCHEMA, errors=errors
+        )
+
+    @override
+    async def async_step_ssdp(
+        self, discovery_info: SsdpServiceInfo
+    ) -> ConfigFlowResult:
+        """Handle a SABnzbd server announced with SSDP.
+
+        The announcement points to the description of the server, which
+        holds the URL of its web interface.
+        """
+        upnp = discovery_info.upnp
+        url = upnp.get(ATTR_UPNP_PRESENTATION_URL) or (
+            discovery_info.ssdp_location or ""
+        ).removesuffix(DESCRIPTION_PATH)
+        udn: str = upnp.get(ATTR_UPNP_UDN) or ""
+        try:
+            server_url = str(server_url_of(url))
+        except ValueError:
+            return self.async_abort(reason="invalid_discovery_info")
+        if not udn:
+            return self.async_abort(reason="invalid_discovery_info")
+
+        # The UDN only stays the same as long as the host name and the IP
+        # address of the server do, so it cannot recognize a server that
+        # got a new address.
+        await self.async_set_unique_id(udn.removeprefix("uuid:"))
+        self._abort_if_unique_id_configured()
+        self._async_abort_if_url_configured(server_url)
+
+        self._discovered_url = server_url
+        self.context["title_placeholders"] = {
+            "name": upnp.get(ATTR_UPNP_FRIENDLY_NAME) or "SABnzbd"
+        }
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the API key of a discovered SABnzbd server."""
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {**user_input, CONF_URL: self._discovered_url}
+
+            client, errors = await self._validate_input(data)
+
+            if client is not None:
+                data = _entry_data(data, client)
+                self._async_abort_if_url_configured(data[CONF_URL])
+                return self.async_create_entry(title=_entry_title(client), data=data)
+
+        return self.async_show_form(
+            step_id="discovery_confirm",
+            data_schema=STEP_DISCOVERY_DATA_SCHEMA,
+            description_placeholders={"url": self._discovered_url},
+            errors=_without_url_field(errors),
         )
 
     async def async_step_reconfigure(
@@ -129,7 +206,8 @@ class SabnzbdConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> None:
         """Abort if another entry has the URL.
 
-        SABnzbd has one API key, so the URL identifies the server.
+        SABnzbd has one API key, so the URL identifies the server. Entries
+        added before the server was discovered have no unique ID.
         """
         for entry in self._async_current_entries(include_ignore=False):
             if entry is not ignore and entry.data.get(CONF_URL) == url:

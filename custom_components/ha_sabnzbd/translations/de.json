@@ -2,6 +2,7 @@
   "config": {
     "abort": {
       "already_configured": "Dienst ist bereits konfiguriert",
+      "invalid_discovery_info": "Der gefundene SABnzbd-Server hat ungültige Informationen gesendet.",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich"
     },
@@ -13,7 +14,20 @@
       "unknown": "Unerwarteter Fehler",
       "unsupported_version": "SABnzbd 4.0 oder neuer wird benötigt."
     },
+    "flow_title": "{name}",
     "step": {
+      "discovery_confirm": {
+        "data": {
+          "api_key": "API-Schlüssel",
+          "verify_ssl": "SSL-Zertifikat überprüfen"
+        },
+        "data_description": {
+          "api_key": "API-Schlüssel von SABnzbd, zu finden in der Weboberfläche unter Einstellungen > Allgemein > Sicherheit.",
+          "verify_ssl": "Das SSL-Zertifikat von SABnzbd überprüfen. Deaktiviere diese Option, wenn SABnzbd ein selbstsigniertes Zertifikat nutzt."
+        },
+        "description": "SABnzbd wurde unter {url} gefunden. Gib den API-Schlüssel ein, um es hinzuzufügen.",
+        "title": "Gefundenen SABnzbd-Server hinzufügen"
+      },
       "reauth_confirm": {
         "data": {
           "api_key": "API-Schlüssel"

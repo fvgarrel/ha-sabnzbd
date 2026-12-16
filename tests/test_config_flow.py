@@ -1,6 +1,7 @@
 """Tests for the SABnzbd config flow."""
 
 from collections.abc import Generator
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -16,14 +17,40 @@ from custom_components.ha_sabnzbd.aiosab import (
     SabnzbdUnsupportedVersionError,
 )
 from custom_components.ha_sabnzbd.const import DOMAIN
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_SSDP, SOURCE_USER
 from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.service_info.ssdp import (
+    ATTR_UPNP_DEVICE_TYPE,
+    ATTR_UPNP_FRIENDLY_NAME,
+    ATTR_UPNP_MANUFACTURER,
+    ATTR_UPNP_PRESENTATION_URL,
+    ATTR_UPNP_UDN,
+    SsdpServiceInfo,
+)
 
 from .const import SERVER_URL, USER_INPUT_ONE, USER_INPUT_REAUTH, USER_INPUT_TWO
 
 ENTRY_TITLE = "SABnzbd @ sabnzbd.example.com:8080"
+UDN = "uuid:c6c1e2b1-0d7e-3b4f-9a63-3f0c4e1d2a5b"
+DISCOVERY_INPUT = {CONF_API_KEY: USER_INPUT_ONE[CONF_API_KEY], CONF_VERIFY_SSL: True}
+
+SSDP_INFO = SsdpServiceInfo(
+    ssdp_usn=f"{UDN}::upnp:rootdevice",
+    ssdp_st="upnp:rootdevice",
+    ssdp_nt="upnp:rootdevice",
+    ssdp_location="http://sabnzbd.example.com:8080/description.xml",
+    ssdp_server="SABnzbd",
+    upnp={
+        ATTR_UPNP_DEVICE_TYPE: "urn:schemas-upnp-org:device:Basic:1",
+        ATTR_UPNP_FRIENDLY_NAME: "SABnzbd (nas)",
+        ATTR_UPNP_MANUFACTURER: "SABnzbd Team",
+        ATTR_UPNP_PRESENTATION_URL: "http://sabnzbd.example.com:8080",
+        ATTR_UPNP_UDN: UDN,
+    },
+)
+
 # Initialization errors and the errors the forms show for them.
 INITIALIZE_ERRORS = [
     (SabnzbdConnectionError(), {CONF_URL: "cannot_connect"}),
@@ -43,6 +70,16 @@ INITIALIZE_ERROR_IDS = [
     "response_error",
     "unknown",
 ]
+
+
+def _ssdp_info(**upnp: Any) -> SsdpServiceInfo:
+    """Return the SSDP discovery info with other UPnP values."""
+    return SsdpServiceInfo(
+        ssdp_usn=SSDP_INFO.ssdp_usn,
+        ssdp_st=SSDP_INFO.ssdp_st,
+        ssdp_location=SSDP_INFO.ssdp_location,
+        upnp={**SSDP_INFO.upnp, **upnp},
+    )
 
 
 def _form_errors(errors: dict[str, str]) -> dict[str, str]:
@@ -431,3 +468,179 @@ async def test_reconfigure_already_exists_server_url(
     assert result["reason"] == "already_configured"
     assert entry.data == USER_INPUT_TWO
     mock_sabnzbd.initialize.assert_called_once()
+
+
+async def test_ssdp_discovery(
+    hass: HomeAssistant,
+    mock_sabnzbd_client: MagicMock,
+) -> None:
+    """Test a server announced with SSDP is added with its API key."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+    assert result["description_placeholders"]["url"] == SERVER_URL
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flows[0]["context"]["title_placeholders"] == {"name": "SABnzbd (nas)"}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], DISCOVERY_INPUT
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == ENTRY_TITLE
+    assert result["data"] == {**USER_INPUT_ONE, CONF_URL: SERVER_URL}
+    assert result["result"].unique_id == "c6c1e2b1-0d7e-3b4f-9a63-3f0c4e1d2a5b"
+    assert mock_sabnzbd_client.call_args.args == (
+        SERVER_URL,
+        USER_INPUT_ONE[CONF_API_KEY],
+    )
+
+
+@pytest.mark.parametrize(
+    ("discovery_info", "url"),
+    [
+        (
+            _ssdp_info(
+                **{ATTR_UPNP_PRESENTATION_URL: "https://192.0.2.5:9090/sabnzbd"}
+            ),
+            "https://192.0.2.5:9090/sabnzbd/",
+        ),
+        (_ssdp_info(**{ATTR_UPNP_PRESENTATION_URL: None}), SERVER_URL),
+    ],
+    ids=["url_base", "location"],
+)
+async def test_ssdp_discovery_url(
+    hass: HomeAssistant, discovery_info: SsdpServiceInfo, url: str
+) -> None:
+    """Test the URL of the server comes from its description or announcement."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=discovery_info
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["description_placeholders"]["url"] == url
+
+
+async def test_ssdp_discovery_default_name(hass: HomeAssistant) -> None:
+    """Test a server without a friendly name is called SABnzbd."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_SSDP},
+        data=_ssdp_info(**{ATTR_UPNP_FRIENDLY_NAME: None}),
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flows[0]["context"]["title_placeholders"] == {"name": "SABnzbd"}
+
+
+@pytest.mark.parametrize(
+    "discovery_info",
+    [
+        _ssdp_info(**{ATTR_UPNP_UDN: None}),
+        _ssdp_info(**{ATTR_UPNP_PRESENTATION_URL: "ftp://192.0.2.5"}),
+        SsdpServiceInfo(
+            ssdp_usn=SSDP_INFO.ssdp_usn,
+            ssdp_st=SSDP_INFO.ssdp_st,
+            upnp={ATTR_UPNP_UDN: UDN},
+        ),
+    ],
+    ids=["no_udn", "invalid_url", "no_url"],
+)
+async def test_ssdp_discovery_invalid(
+    hass: HomeAssistant, discovery_info: SsdpServiceInfo
+) -> None:
+    """Test announcements without an ID or URL are ignored."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=discovery_info
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "invalid_discovery_info"
+
+
+async def test_ssdp_discovery_unique_id_configured(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test a server added from an earlier announcement is not offered again."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=USER_INPUT_TWO,
+        unique_id="c6c1e2b1-0d7e-3b4f-9a63-3f0c4e1d2a5b",
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    # The URL is not changed: the user may have chosen another one.
+    assert entry.data == USER_INPUT_TWO
+
+
+async def test_ssdp_discovery_url_configured(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test a server added by its URL is not offered again."""
+    mock_config_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_ssdp_discovery_server_url_configured(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test confirming aborts if an entry was added with the URL meanwhile."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
+    )
+    mock_config_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], DISCOVERY_INPUT
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+@pytest.mark.parametrize(
+    ("side_effect", "expected_error"), INITIALIZE_ERRORS, ids=INITIALIZE_ERROR_IDS
+)
+async def test_ssdp_discovery_error_handling(
+    hass: HomeAssistant,
+    mock_sabnzbd: AsyncMock,
+    side_effect: Exception,
+    expected_error: dict[str, str],
+) -> None:
+    """Test the confirmation shows errors about the server for the whole form."""
+    mock_sabnzbd.initialize.side_effect = side_effect
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_SSDP}, data=SSDP_INFO
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], DISCOVERY_INPUT
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+    assert result["errors"] == _form_errors(expected_error)
+
+    mock_sabnzbd.initialize.side_effect = None
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], DISCOVERY_INPUT
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY

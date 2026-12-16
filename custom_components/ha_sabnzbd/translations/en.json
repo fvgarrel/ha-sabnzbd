@@ -2,6 +2,7 @@
   "config": {
     "abort": {
       "already_configured": "Service is already configured",
+      "invalid_discovery_info": "The discovered SABnzbd server sent invalid information.",
       "reauth_successful": "Re-authentication was successful",
       "reconfigure_successful": "Re-configuration was successful"
     },
@@ -13,7 +14,20 @@
       "unknown": "Unexpected error",
       "unsupported_version": "SABnzbd 4.0 or newer is required."
     },
+    "flow_title": "{name}",
     "step": {
+      "discovery_confirm": {
+        "data": {
+          "api_key": "API key",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "api_key": "API key of SABnzbd, found in its web interface under Config > General > Security.",
+          "verify_ssl": "Verify the SSL certificate of SABnzbd. Disable this option if SABnzbd uses a self-signed certificate."
+        },
+        "description": "SABnzbd was found at {url}. Enter its API key to add it.",
+        "title": "Add discovered SABnzbd server"
+      },
       "reauth_confirm": {
         "data": {
           "api_key": "API key"

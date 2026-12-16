@@ -22,6 +22,7 @@ async def async_get_config_entry_diagnostics(
         "entry": {
             "https": entry.data[CONF_URL].startswith("https://"),
             "verify_ssl": entry.data.get(CONF_VERIFY_SSL, True),
+            "discovered": entry.unique_id is not None,
         },
         "data": {
             "queue": {
