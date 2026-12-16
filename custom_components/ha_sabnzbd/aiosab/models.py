@@ -5,12 +5,16 @@ models convert them: sizes are in bytes, speeds in bytes per second and
 durations are timedelta objects. A field without a default is one that
 SABnzbd 4.0 and newer always send. Fields that newer versions add are
 ignored, so they do not break parsing.
+
+The models hold every field that SABnzbd 4.0 to 5.2 send, except texts that
+only format a number the model already has for display, such as "6.3 GB"
+next to the size in MiB, and the API key that SABnzbd 4 sends in fullstatus.
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 import re
 from typing import Any, Self, override
 
@@ -24,6 +28,13 @@ from .exceptions import SabnzbdResponseError
 # A duration as SABnzbd writes it: [days:]hours:minutes:seconds, or
 # minutes:seconds for the remaining pause, optionally with a sign.
 _DURATION = re.compile(r"(-?)(?:(?:(\d+):)?(\d+):)?(\d+):(\d{2})")
+# An age as SABnzbd writes it: whole days, hours or minutes.
+_AGE = re.compile(r"(\d+)([dhm])")
+_AGE_UNITS = {"d": "days", "h": "hours", "m": "minutes"}
+# A number with a unit prefix of 1024, as SABnzbd formats sizes and speeds
+# for display, such as "6.3 GB", "10.0 G", "8.6 M", "0 B", "1" or "3 ".
+_UNITS = re.compile(r"(-?\d+(?:\.\d+)?)(?: ([KMGTP]?)B?)?")
+_UNIT_PREFIXES = ("", "K", "M", "G", "T", "P")
 
 
 def _strict_str(value: object) -> str:
@@ -40,6 +51,16 @@ def _strict_str_list(value: object) -> list[str]:
         msg = f"Expected a list, got {type(value).__name__}"
         raise TypeError(msg)
     return [_strict_str(item) for item in value]
+
+
+def _flag(value: object) -> bool:
+    """Return a boolean that SABnzbd sends as true and false, or 1 and 0."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    msg = f"Expected a boolean, got {value!r}"
+    raise TypeError(msg)
 
 
 def _number(value: object) -> float:
@@ -68,6 +89,20 @@ def _bytes_from(unit: int) -> Callable[[object], int]:
     return convert
 
 
+def _from_units(value: object) -> int:
+    """Return the number of a text that SABnzbd formats for display.
+
+    SABnzbd writes sizes and speeds with a unit prefix of 1024 and rounds
+    them to one decimal from MiB up, so the result is that precise only.
+    """
+    if not (match := _UNITS.fullmatch(_strict_str(value))):
+        msg = f"Expected a number with a unit, got {value!r}"
+        raise ValueError(msg)
+    number, prefix = match.groups()
+    # Each prefix is a factor of 1024, 2 to the power of 10.
+    return round(float(number) * (1 << 10 * _UNIT_PREFIXES.index(prefix or "")))
+
+
 def _duration(value: object) -> timedelta:
     """Return a duration written as [days:]hours:minutes:seconds."""
     if not (match := _DURATION.fullmatch(_strict_str(value))):
@@ -94,6 +129,20 @@ def _pause_remaining(value: object) -> timedelta | None:
     return max(_duration(value), timedelta())
 
 
+def _age(value: object) -> timedelta | None:
+    """Return an age in whole days, hours or minutes, or None if unknown.
+
+    SABnzbd sends "-" when it does not know the age.
+    """
+    if value == "-":
+        return None
+    if not (match := _AGE.fullmatch(_strict_str(value))):
+        msg = f"Expected an age, got {value!r}"
+        raise ValueError(msg)
+    number, unit = match.groups()
+    return timedelta(**{_AGE_UNITS[unit]: int(number)})
+
+
 def _optional_name(value: object) -> str | None:
     """Return a name, or None for the default or no name.
 
@@ -112,13 +161,17 @@ def _optional_text(value: object) -> str | None:
     return _strict_str(value) or None
 
 
+def _time(value: object) -> datetime:
+    """Return a Unix timestamp as an aware datetime in UTC."""
+    return datetime.fromtimestamp(_number(value), UTC)
+
+
 def _timestamp(value: object) -> datetime | None:
     """Return a Unix timestamp as an aware datetime in UTC.
 
     SABnzbd sends 0 for jobs added before it recorded the time.
     """
-    timestamp = _number(value)
-    return datetime.fromtimestamp(timestamp, UTC) if timestamp > 0 else None
+    return _time(value) if _number(value) > 0 else None
 
 
 class SabnzbdModel(DataClassDictMixin):
@@ -228,49 +281,54 @@ _PRIORITY_NUMBERS = {
 }
 
 
-@dataclass(frozen=True, kw_only=True)
-class QueueJob(SabnzbdModel):
-    """A job in the queue of SABnzbd, called a slot in the API."""
+class PostProcessing(IntEnum):
+    """What SABnzbd does with a job after the download.
 
-    nzo_id: str
-    # Position in the queue, starting at 0.
-    index: int
-    name: str = field(metadata=field_options(alias="filename"))
-    status: JobStatus
-    priority: JobPriority
-    # None for the default category.
-    category: str | None = field(
-        metadata=field_options(alias="cat", deserialize=_optional_name)
-    )
-    script: str | None = field(metadata=field_options(deserialize=_optional_name))
-    # Notes such as "DUPLICATE" or "ENCRYPTED", in the language of SABnzbd.
-    labels: list[str] = field(metadata=field_options(deserialize=_strict_str_list))
-    size: int = field(metadata=field_options(alias="mb", deserialize=_bytes_from(MEBI)))
-    size_left: int = field(
-        metadata=field_options(alias="mbleft", deserialize=_bytes_from(MEBI))
-    )
-    # Downloaded share of the size, from 0 to 100.
-    percentage: int = field(metadata=field_options(deserialize=_integer))
-    # Zero for jobs that do not download, such as paused ones.
-    time_left: timedelta = field(
-        metadata=field_options(alias="timeleft", deserialize=_duration)
-    )
-    # Sent since SABnzbd 4.5.3; None for jobs added before the update.
-    time_added: datetime | None = field(
-        default=None, metadata=field_options(deserialize=_timestamp)
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Queue(SabnzbdModel):
-    """Response of the queue mode: the state of the downloader and its jobs.
-
-    jobs holds the jobs of the requested page. size, size_left and time_left
-    cover the whole queue, but leave out paused jobs.
+    Each option includes the ones before it.
     """
 
+    # Only download.
+    NONE = 0
+    REPAIR = 1
+    UNPACK = 2
+    # Also delete the archives after unpacking them.
+    DELETE = 3
+    # An option this client does not know.
+    UNKNOWN = -1
+
+    @classmethod
+    @override
+    def _missing_(cls, value: object) -> Self:
+        """Return UNKNOWN for options of newer SABnzbd versions."""
+        return cls.UNKNOWN
+
+
+def _post_processing(value: object) -> PostProcessing:
+    """Return the post-processing option that SABnzbd sends as text."""
+    return PostProcessing(_integer(value))
+
+
+class WarningLevel(StrEnum):
+    """Level of a message in the status window of SABnzbd."""
+
+    WARNING = "WARNING"
+    ERROR = "ERROR"
+    CRITICAL = "CRITICAL"
+    # A level this client does not know.
+    UNKNOWN = "UNKNOWN"
+
+    @classmethod
+    @override
+    def _missing_(cls, value: object) -> Self:
+        """Return UNKNOWN for levels of newer SABnzbd versions."""
+        return cls.UNKNOWN
+
+
+@dataclass(frozen=True, kw_only=True)
+class StatusHeader(SabnzbdModel):
+    """Fields that the queue and the fullstatus modes share."""
+
     version: str
-    status: DownloaderStatus
     # The downloader is paused, also when it waits for post-processing.
     paused: bool
     # Post-processing is paused too.
@@ -278,10 +336,6 @@ class Queue(SabnzbdModel):
     # Time until a timed pause ends, None without one.
     pause_remaining: timedelta | None = field(
         metadata=field_options(alias="pause_int", deserialize=_pause_remaining)
-    )
-    # Bytes per second.
-    speed: int = field(
-        metadata=field_options(alias="kbpersec", deserialize=_bytes_from(KIBI))
     )
     # Speed limit in percent of the maximum line speed set in SABnzbd.
     speed_limit_percentage: int = field(
@@ -291,19 +345,6 @@ class Queue(SabnzbdModel):
     speed_limit: int = field(
         metadata=field_options(alias="speedlimit_abs", deserialize=_integer)
     )
-    size: int = field(metadata=field_options(alias="mb", deserialize=_bytes_from(MEBI)))
-    size_left: int = field(
-        metadata=field_options(alias="mbleft", deserialize=_bytes_from(MEBI))
-    )
-    time_left: timedelta = field(
-        metadata=field_options(alias="timeleft", deserialize=_duration)
-    )
-    # Jobs that are not paused, or are forced.
-    pending_jobs: int = field(metadata=field_options(alias="noofslots_total"))
-    # Jobs whose name contains the search and whose ID is one of the IDs of
-    # the request. Without search and IDs, all jobs; SABnzbd does not apply
-    # the other filters here.
-    matched_jobs: int = field(metadata=field_options(alias="noofslots"))
     # Disk with the folder for incomplete downloads.
     download_disk_free: int = field(
         metadata=field_options(alias="diskspace1", deserialize=_bytes_from(GIBI))
@@ -322,12 +363,120 @@ class Queue(SabnzbdModel):
     warnings: int = field(
         metadata=field_options(alias="have_warnings", deserialize=_integer)
     )
+    # What SABnzbd does when the queue is done: "shutdown_pc", "hibernate_pc",
+    # "standby_pc", "shutdown_program" or, in SABnzbd 4, "script_<name>".
+    # None without an action.
+    finish_action: str | None = field(
+        metadata=field_options(alias="finishaction", deserialize=_optional_text)
+    )
+    # A download quota is set.
+    quota_enabled: bool = field(
+        metadata=field_options(alias="have_quota", deserialize=_flag)
+    )
+    # Bytes of the quota and bytes left of it, as SABnzbd rounds them for
+    # display: to 0.1 MiB, GiB or TiB. 0 without a quota.
+    quota: int = field(metadata=field_options(deserialize=_from_units))
+    quota_left: int = field(
+        metadata=field_options(alias="left_quota", deserialize=_from_units)
+    )
+    # Articles in the article cache and their bytes, rounded like the quota.
+    cache_articles: int = field(
+        metadata=field_options(alias="cache_art", deserialize=_integer)
+    )
+    cache_size: int = field(metadata=field_options(deserialize=_from_units))
+
+
+@dataclass(frozen=True, kw_only=True)
+class QueueJob(SabnzbdModel):
+    """A job in the queue of SABnzbd, called a slot in the API."""
+
+    nzo_id: str
+    # Position in the queue, starting at 0.
+    index: int
+    name: str = field(metadata=field_options(alias="filename"))
+    status: JobStatus
+    priority: JobPriority
+    # None for the default category.
+    category: str | None = field(
+        metadata=field_options(alias="cat", deserialize=_optional_name)
+    )
+    script: str | None = field(metadata=field_options(deserialize=_optional_name))
+    post_processing: PostProcessing = field(
+        metadata=field_options(alias="unpackopts", deserialize=_post_processing)
+    )
+    # Password for the archives of the job, None without one. Left out of
+    # the representation so it does not end up in logs.
+    password: str | None = field(
+        repr=False, metadata=field_options(deserialize=_optional_text)
+    )
+    # Notes such as "DUPLICATE" or "ENCRYPTED", in the language of SABnzbd.
+    labels: list[str] = field(metadata=field_options(deserialize=_strict_str_list))
+    size: int = field(metadata=field_options(alias="mb", deserialize=_bytes_from(MEBI)))
+    size_left: int = field(
+        metadata=field_options(alias="mbleft", deserialize=_bytes_from(MEBI))
+    )
+    # Bytes of articles that no server had.
+    size_missing: int = field(
+        metadata=field_options(alias="mbmissing", deserialize=_bytes_from(MEBI))
+    )
+    # Downloaded share of the size, from 0 to 100.
+    percentage: int = field(metadata=field_options(deserialize=_integer))
+    # Zero for jobs that do not download, such as paused ones.
+    time_left: timedelta = field(
+        metadata=field_options(alias="timeleft", deserialize=_duration)
+    )
+    # Progress of Direct Unpack while it runs, such as "03/10" for the
+    # third of ten archive volumes, otherwise None.
+    direct_unpack: str | None = field(
+        metadata=field_options(deserialize=_optional_text)
+    )
+    # Average age of the articles on the news servers, in whole days, hours
+    # or minutes. None if SABnzbd does not know it.
+    average_age: timedelta | None = field(
+        metadata=field_options(alias="avg_age", deserialize=_age)
+    )
+    # Sent since SABnzbd 4.5.3; None for jobs added before the update.
+    time_added: datetime | None = field(
+        default=None, metadata=field_options(deserialize=_timestamp)
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Queue(StatusHeader):
+    """Response of the queue mode: the state of the downloader and its jobs.
+
+    jobs holds the jobs of the requested page. size, size_left and time_left
+    cover the whole queue, but leave out paused jobs.
+    """
+
+    status: DownloaderStatus
+    # Bytes per second.
+    speed: int = field(
+        metadata=field_options(alias="kbpersec", deserialize=_bytes_from(KIBI))
+    )
+    size: int = field(metadata=field_options(alias="mb", deserialize=_bytes_from(MEBI)))
+    size_left: int = field(
+        metadata=field_options(alias="mbleft", deserialize=_bytes_from(MEBI))
+    )
+    time_left: timedelta = field(
+        metadata=field_options(alias="timeleft", deserialize=_duration)
+    )
+    # Jobs that are not paused, or are forced.
+    pending_jobs: int = field(metadata=field_options(alias="noofslots_total"))
+    # Jobs whose name contains the search and whose ID is one of the IDs of
+    # the request. Without search and IDs, all jobs; SABnzbd does not apply
+    # the other filters here.
+    matched_jobs: int = field(metadata=field_options(alias="noofslots"))
+    # The page of the request: index of the first job and the most jobs, 0
+    # without a limit.
+    start: int
+    limit: int
     jobs: list[QueueJob] = field(metadata=field_options(alias="slots"))
 
 
 @dataclass(frozen=True, kw_only=True)
 class ServerStatistics(SabnzbdModel):
-    """Bytes downloaded from one news server."""
+    """Bytes downloaded from one news server, and its articles by day."""
 
     total: int
     month: int
@@ -335,6 +484,24 @@ class ServerStatistics(SabnzbdModel):
     day: int
     # Bytes by day.
     daily: dict[date, int] = field(default_factory=dict)
+    # Articles requested from the server, and those it did not have, by day.
+    articles_tried: dict[date, int] = field(default_factory=dict)
+    articles_failed: dict[date, int] = field(default_factory=dict)
+
+    @classmethod
+    @override
+    def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:
+        """Take the failed articles from their name in SABnzbd 4.
+
+        SABnzbd 4 sends them as articles_success.
+        """
+        if (
+            isinstance(d, dict)
+            and "articles_failed" not in d
+            and "articles_success" in d
+        ):
+            return d | {"articles_failed": d["articles_success"]}
+        return d
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -342,7 +509,8 @@ class ServerStats(SabnzbdModel):
     """Response of the server_stats mode: bytes downloaded from all servers.
 
     month, week and day count from the start of the current month, week
-    and day.
+    and day. servers has the statistics by the name of the server in the
+    configuration of SABnzbd.
     """
 
     total: int
@@ -353,15 +521,128 @@ class ServerStats(SabnzbdModel):
 
 
 @dataclass(frozen=True, kw_only=True)
-class FullStatus(SabnzbdModel):
-    """Response of the fullstatus mode, with the fields this client uses.
+class ServerConnection(SabnzbdModel):
+    """A connection to a news server that is fetching an article."""
+
+    # Number of the connection, starting at 1.
+    thread: int = field(metadata=field_options(alias="thrdnum"))
+    # Message ID of the article.
+    article: str = field(metadata=field_options(alias="art_name"))
+    file_name: str = field(metadata=field_options(alias="nzf_name"))
+    job_name: str = field(metadata=field_options(alias="nzo_name"))
+
+
+@dataclass(frozen=True, kw_only=True)
+class ServerStatus(SabnzbdModel):
+    """State of a news server in the fullstatus mode."""
+
+    # The display name of the server.
+    name: str = field(metadata=field_options(alias="servername"))
+    # The server is enabled and not blocked after errors.
+    active: bool = field(
+        metadata=field_options(alias="serveractive", deserialize=_flag)
+    )
+    active_connections: int = field(metadata=field_options(alias="serveractiveconn"))
+    # Connections set for the server.
+    max_connections: int = field(metadata=field_options(alias="servertotalconn"))
+    # Connections that are fetching an article.
+    connections: list[ServerConnection] = field(
+        metadata=field_options(alias="serverconnections")
+    )
+    ssl: bool = field(metadata=field_options(alias="serverssl", deserialize=_flag))
+    # Protocol and cipher of the encrypted connections, None until connected.
+    ssl_info: str | None = field(
+        metadata=field_options(alias="serversslinfo", deserialize=_optional_text)
+    )
+    # Address and canonical name while connected. SABnzbd 4.0 sends
+    # neither, nor the warning.
+    ip_address: str | None = field(
+        default=None,
+        metadata=field_options(alias="serveripaddress", deserialize=_optional_text),
+    )
+    canonical_name: str | None = field(
+        default=None,
+        metadata=field_options(alias="servercanonname", deserialize=_optional_text),
+    )
+    warning: str | None = field(
+        default=None,
+        metadata=field_options(alias="serverwarning", deserialize=_optional_text),
+    )
+    error: str | None = field(
+        metadata=field_options(alias="servererror", deserialize=_optional_text)
+    )
+    # Lower numbers are tried first.
+    priority: int = field(metadata=field_options(alias="serverpriority"))
+    # Errors of the server do not block downloads.
+    optional: bool = field(
+        metadata=field_options(alias="serveroptional", deserialize=_flag)
+    )
+    # Bytes per second, rounded like the quota.
+    speed: int = field(
+        metadata=field_options(alias="serverbps", deserialize=_from_units)
+    )
+
+    @classmethod
+    @override
+    def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:
+        """Take the warning of SABnzbd 4.0 out of the active connections.
+
+        Before it sent serverwarning, SABnzbd sent the warning instead of
+        the number of active connections, then 0.
+        """
+        if (
+            isinstance(d, dict)
+            and "serverwarning" not in d
+            and isinstance(warning := d.get("serveractiveconn"), str)
+        ):
+            return d | {"serveractiveconn": 0, "serverwarning": warning}
+        return d
+
+
+@dataclass(frozen=True, kw_only=True)
+class StatusWarning(SabnzbdModel):
+    """A warning or error in the status window of SABnzbd."""
+
+    level: WarningLevel = field(metadata=field_options(alias="type"))
+    text: str
+    time: datetime = field(metadata=field_options(deserialize=_time))
+    # Source file and line in SABnzbd, such as "downloader.py536".
+    origin: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class FullStatus(StatusHeader):
+    """Response of the fullstatus mode: the state and setup of SABnzbd.
 
     SABnzbd checks daily for a new release, unless its option "Check for New
     Release" is off, and the first time ten minutes after it starts. Until
     then, and without a newer release, new_release is None.
+
+    The fields of the dashboard are None unless it was requested.
     """
 
-    version: str
+    # Time since SABnzbd started, in whole days, hours or minutes.
+    uptime: timedelta | None = field(metadata=field_options(deserialize=_age))
+    color_scheme: str
+    # The help pages of SABnzbd.
+    help_url: str = field(metadata=field_options(alias="confighelpuri"))
+    pid: int
+    language: str = field(metadata=field_options(alias="active_lang"))
+    right_to_left: bool = field(metadata=field_options(alias="rtl", deserialize=_flag))
+    # Folder with the configuration, logs and the queue of SABnzbd.
+    local_data_dir: str = field(metadata=field_options(alias="my_lcldata"))
+    home_dir: str = field(metadata=field_options(alias="my_home"))
+    # Folder of the templates of the web interface.
+    web_dir: str = field(metadata=field_options(alias="webdir"))
+    url_base: str
+    windows: bool = field(metadata=field_options(deserialize=_flag))
+    macos: bool = field(metadata=field_options(deserialize=_flag))
+    # SABnzbd can shut down, hibernate or put the computer to sleep.
+    power_options: bool = field(metadata=field_options(deserialize=_flag))
+    # The schedule pauses or resumes post-processing.
+    post_processing_pause_scheduled: bool = field(
+        metadata=field_options(alias="pp_pause_event", deserialize=_flag)
+    )
     # The newer release, such as "5.3.0" or "5.3.0RC1" if SABnzbd also looks
     # for test releases.
     new_release: str | None = field(metadata=field_options(deserialize=_optional_text))
@@ -369,3 +650,78 @@ class FullStatus(SabnzbdModel):
     new_release_url: str | None = field(
         metadata=field_options(alias="new_rel_url", deserialize=_optional_text)
     )
+    # Version and commit of the build. SABnzbd 4 does not send it.
+    cache_buster: str | None = field(
+        default=None, metadata=field_options(deserialize=_optional_text)
+    )
+    log_file: str | None = field(
+        metadata=field_options(alias="logfile", deserialize=_optional_text)
+    )
+    # Log of the web server, None unless it is enabled.
+    web_log_file: str | None = field(
+        metadata=field_options(alias="weblogfile", deserialize=_optional_text)
+    )
+    # 0 for errors and warnings, 1 also info, 2 also debug messages.
+    log_level: int = field(
+        metadata=field_options(alias="loglevel", deserialize=_integer)
+    )
+    config_file: str = field(metadata=field_options(alias="configfn"))
+    # Folders in the folder for incomplete downloads that belong to no job.
+    orphaned_folders: list[str] = field(
+        metadata=field_options(alias="folders", deserialize=_strict_str_list)
+    )
+    # The messages of the status window; warnings counts them.
+    warning_messages: list[StatusWarning] = field(
+        metadata=field_options(alias="warnings")
+    )
+    # How often SABnzbd slowed down downloads to let the assembler catch up.
+    assembler_delays: int = field(metadata=field_options(alias="delayed_assembler"))
+    # Load average of 1, 5 and 15 minutes and memory usage, as SABnzbd shows
+    # it, such as "0.27 | 0.07 | 0.08 | V=118M R=76M". None on Windows and
+    # macOS.
+    load_average: str | None = field(
+        metadata=field_options(alias="loadavg", deserialize=_optional_text)
+    )
+    # Results of the last performance test in Status and Interface Options,
+    # 0 before the first one. Speeds are in bytes per second.
+    pystone: int = field(metadata=field_options(deserialize=_integer))
+    download_dir: str = field(metadata=field_options(alias="downloaddir"))
+    download_dir_speed: int = field(
+        metadata=field_options(alias="downloaddirspeed", deserialize=_bytes_from(MEBI))
+    )
+    complete_dir: str = field(metadata=field_options(alias="completedir"))
+    complete_dir_speed: int = field(
+        metadata=field_options(alias="completedirspeed", deserialize=_bytes_from(MEBI))
+    )
+    internet_bandwidth: int = field(
+        metadata=field_options(alias="internetbandwidth", deserialize=_bytes_from(MEBI))
+    )
+    servers: list[ServerStatus]
+    # The dashboard: the SOCKS5 proxy in use, the local and public addresses
+    # and whether DNS lookups work.
+    socks5_proxy: str | None = field(
+        default=None,
+        metadata=field_options(alias="active_socks5_proxy", deserialize=_optional_text),
+    )
+    local_ipv4: str | None = field(
+        default=None,
+        metadata=field_options(alias="localipv4", deserialize=_optional_text),
+    )
+    public_ipv4: str | None = field(
+        default=None,
+        metadata=field_options(alias="publicipv4", deserialize=_optional_text),
+    )
+    public_ipv6: str | None = field(
+        default=None, metadata=field_options(alias="ipv6", deserialize=_optional_text)
+    )
+    dns_lookup: bool | None = field(
+        default=None, metadata=field_options(alias="dnslookup", deserialize=_flag)
+    )
+
+    @classmethod
+    @override
+    def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:
+        """Take the help URL from its older name, as SABnzbd 4.0 sends it."""
+        if isinstance(d, dict) and "confighelpuri" not in d and "helpuri" in d:
+            return d | {"confighelpuri": d["helpuri"]}
+        return d

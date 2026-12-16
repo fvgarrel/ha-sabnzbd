@@ -50,6 +50,52 @@
     "completedir": "/config/Downloads/complete",
     "completedirspeed": 0,
     "internetbandwidth": 0,
-    "servers": []
+    "servers": [
+      {
+        "servername": "news.example.com",
+        "serveractiveconn": 3,
+        "servertotalconn": 3,
+        "serverconnections": [
+          {
+            "thrdnum": 1,
+            "art_name": "part1of40.part@example.com",
+            "nzf_name": "example.part1.rar",
+            "nzo_name": "Example.Release"
+          },
+          {
+            "thrdnum": 2,
+            "art_name": "b1.part@example.com",
+            "nzf_name": "example.part2.rar",
+            "nzo_name": "Example.Release"
+          },
+          {
+            "thrdnum": 3,
+            "art_name": "part2of40.part@example.com",
+            "nzf_name": "example.part1.rar",
+            "nzo_name": "Example.Release"
+          }
+        ],
+        "serverssl": 0,
+        "serversslinfo": "",
+        "serveractive": true,
+        "servererror": "",
+        "serverpriority": 0,
+        "serveroptional": 0,
+        "serverbps": "3 "
+      },
+      {
+        "servername": "backup.example.org",
+        "serveractiveconn": 0,
+        "servertotalconn": 2,
+        "serverconnections": [],
+        "serverssl": 1,
+        "serversslinfo": "",
+        "serveractive": false,
+        "servererror": "Cannot connect to server backup.example.org [Server name does not resolve]",
+        "serverpriority": 1,
+        "serveroptional": 1,
+        "serverbps": "0 "
+      }
+    ]
   }
 }

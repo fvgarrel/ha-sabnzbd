@@ -299,16 +299,19 @@ class SabnzbdClient:
         """Return the bytes downloaded from the news servers."""
         return parse_model(ServerStats, await self._call("server_stats"))
 
-    async def full_status(self) -> FullStatus:
-        """Return the status of SABnzbd, such as a newer release it found.
+    async def full_status(self, *, dashboard: bool = False) -> FullStatus:
+        """Return the state and setup of SABnzbd, such as its news servers.
 
-        The dashboard is left out, since SABnzbd looks up the public IP
-        addresses and tests DNS for it.
+        The dashboard is left out unless requested, since SABnzbd looks up
+        the public IP addresses and tests DNS for it, which can take longer
+        than the timeout of the client.
         """
-        return parse_model(
-            FullStatus,
-            _member(await self._call("fullstatus", {"skip_dashboard": 1}), "status"),
+        # SABnzbd 4.0 skips the dashboard without the parameter and takes
+        # any text but an empty one as true.
+        data = await self._call(
+            "fullstatus", {"skip_dashboard": "" if dashboard else 1}
         )
+        return parse_model(FullStatus, _member(data, "status"))
 
     async def release_check_enabled(self) -> bool:
         """Return whether SABnzbd checks for new releases.

@@ -29,27 +29,88 @@
     "diskspacetotal2": "251.97",
     "speedlimit": "0",
     "speedlimit_abs": "0",
-    "have_warnings": "0",
+    "have_warnings": "2",
     "finishaction": null,
-    "quota": "0 B",
-    "have_quota": false,
-    "left_quota": "0 B",
+    "quota": "500.0 GB",
+    "have_quota": true,
+    "left_quota": "123.4 GB",
     "cache_art": "0",
     "cache_size": "0 B",
     "logfile": "/config/logs/sabnzbd.log",
     "weblogfile": null,
     "loglevel": "1",
-    "folders": [],
+    "folders": [
+      "Old.Download"
+    ],
     "configfn": "/config/sabnzbd.ini",
-    "warnings": [],
+    "warnings": [
+      {
+        "type": "WARNING",
+        "text": "Cannot connect to server backup.example.org [Server name does not resolve]",
+        "time": 1797462000,
+        "origin": "downloader.py536"
+      },
+      {
+        "type": "WARNING",
+        "text": "Server backup.example.org will be ignored for 10 minutes",
+        "time": 1797462000,
+        "origin": "downloader.py538"
+      }
+    ],
     "delayed_assembler": 0,
     "loadavg": "0.27 | 0.07 | 0.08 | V=118M R=76M",
-    "pystone": 0,
+    "pystone": 245000,
     "downloaddir": "/config/Downloads/incomplete",
-    "downloaddirspeed": 0,
+    "downloaddirspeed": 312.5,
     "completedir": "/config/Downloads/complete",
-    "completedirspeed": 0,
-    "internetbandwidth": 0,
-    "servers": []
+    "completedirspeed": 98.3,
+    "internetbandwidth": 11.82,
+    "servers": [
+      {
+        "servername": "news.example.com",
+        "serveractive": true,
+        "serveractiveconn": 2,
+        "servertotalconn": 3,
+        "serverconnections": [
+          {
+            "thrdnum": 1,
+            "art_name": "part1of40.part@example.com",
+            "nzf_name": "example.part1.rar",
+            "nzo_name": "Example.Release"
+          },
+          {
+            "thrdnum": 3,
+            "art_name": "b1.part@example.com",
+            "nzf_name": "example.part2.rar",
+            "nzo_name": "Example.Release"
+          }
+        ],
+        "serverssl": 1,
+        "serversslinfo": "TLSv1.3 (TLS_AES_256_GCM_SHA384)",
+        "serveripaddress": "192.0.2.10",
+        "servercanonname": "news.example.com",
+        "serverwarning": "",
+        "servererror": "",
+        "serverpriority": 0,
+        "serveroptional": 0,
+        "serverbps": "8.6 M"
+      },
+      {
+        "servername": "backup.example.org",
+        "serveractive": false,
+        "serveractiveconn": 0,
+        "servertotalconn": 2,
+        "serverconnections": [],
+        "serverssl": 1,
+        "serversslinfo": "",
+        "serveripaddress": null,
+        "servercanonname": null,
+        "serverwarning": "",
+        "servererror": "Cannot connect to server backup.example.org [Server name does not resolve]",
+        "serverpriority": 1,
+        "serveroptional": 1,
+        "serverbps": "0"
+      }
+    ]
   }
 }
