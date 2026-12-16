@@ -1,0 +1,279 @@
+# SABnzbd for Home Assistant
+
+Custom integration for [SABnzbd](https://sabnzbd.org/), the Usenet downloader, distributed through the Home Assistant
+Marketplace. It shows the state, speed and queue of SABnzbd and the amount downloaded, lets you pause and
+resume downloads and limit their speed, and has an action that returns the jobs in the queue with their
+progress. It needs SABnzbd 4.0 or newer.
+
+It offers the features of the `sabnzbd` integration that ships with Home Assistant Core, plus the
+[queue action](#action-get-queue), discovery and the Platinum tier of the Integration Quality Scale. It uses its
+own domain, `ha_sabnzbd`, so it works next to the built-in integration and does not replace it.
+
+Use it, for example, to:
+
+- show the download speed, what is left and the progress of the current download on a dashboard,
+- pause downloads while you stream or game, and resume them at night,
+- limit the speed during working hours,
+- get notified when the queue is empty or SABnzbd shows warnings.
+
+## Installation
+
+### Marketplace
+
+[![Open your Home Assistant instance and add this repository to the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=fvgarrel&repository=ha-sabnzbd&category=integration)
+
+1. Select the button above to open this repository in the Marketplace of your Home Assistant instance.
+   Without the button: open the Marketplace and add `fvgarrel/ha-sabnzbd` as a custom repository
+   with the category **Integration**. Custom repositories need the Marketplace to be connected to GitHub.
+2. Install **SABnzbd**.
+3. Restart Home Assistant.
+4. Add the integration:
+
+   [![Open your Home Assistant instance and start setting up SABnzbd.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ha_sabnzbd)
+
+   Or go to **Settings → Devices & services → Add integration** and pick **SABnzbd**. Make sure to pick the
+   entry of this integration, not the built-in one with the same name.
+
+### Manual
+
+Copy `custom_components/ha_sabnzbd` into the `custom_components` folder of your Home Assistant
+configuration and restart Home Assistant.
+
+### Switching from the built-in integration
+
+Both integrations can run at the same time, but they create separate entities with other entity IDs.
+Add this integration, change your dashboards and automations to its entities, and then delete the entry of
+the built-in integration.
+
+## Configuration
+
+| Field | Description |
+| --- | --- |
+| Host or URL | Host name or IP address with port, such as `nas.local:8080`, or the URL of the web interface, such as `https://nas.local:9090` or `http://nas.local:8080/sabnzbd`. Without `http://` or `https://`, HTTPS is tried first and HTTP if the server cannot be reached with HTTPS; the URL that works is saved. |
+| API key | The API key from **Config → General → Security** in SABnzbd. The NZB key on the same page does not work. |
+| Verify SSL certificate | Turn it off if SABnzbd uses HTTPS with a self-signed certificate, which is its default for HTTPS. |
+
+Each SABnzbd server can be added once. To change the URL, the API key or the certificate check later, open
+the entry under **Settings → Devices & services → SABnzbd** and select **Reconfigure**. If SABnzbd rejects the
+API key, for example after you generated a new one, Home Assistant asks for the new key.
+
+### Discovery
+
+SABnzbd announces itself in the local network with SSDP, and Home Assistant shows it under
+**Settings → Devices & services → Discovered**, where you only enter the API key. This needs the
+`enable_broadcast` option of SABnzbd (**Config → Specials**, on by default) and SABnzbd in the same network
+as Home Assistant. SABnzbd in a Docker container with a bridge network is usually not discovered; add it by
+its address then.
+
+## Entities
+
+All entities belong to one device per server.
+
+| Entity | Description |
+| --- | --- |
+| Status (sensor) | `idle`, `paused` or `downloading` |
+| Speed (sensor) | Current download speed |
+| Queue (sensor) | Size of the jobs in the queue |
+| Left to download (sensor) | What is left to download of the jobs in the queue |
+| Queue count (sensor) | Number of jobs in the queue |
+| Free disk space, Total disk space (diagnostic sensors) | Space of the disk with the folder for incomplete downloads |
+| Daily total, Weekly total, Monthly total (sensors, disabled by default) | Downloaded since the start of the day, week and month |
+| Overall total (sensor) | Downloaded in total |
+| Warnings (diagnostic binary sensor) | On while SABnzbd shows warnings or errors in its status window |
+| Pause, Resume (buttons) | Pause or resume the downloader |
+| Speed limit (number) | Speed limit in percent of the maximum line speed; 0 removes the limit |
+
+Sizes and speeds are shown in GiB and MiB/s, the binary units that SABnzbd uses. You can change the unit of
+each sensor in its settings.
+
+## Action: Get queue
+
+`ha_sabnzbd.get_queue` returns the jobs in the queue with their progress, which the entities leave out.
+
+| Field | Description |
+| --- | --- |
+| `config_entry_id` | The SABnzbd server. In the action editor, pick it from the list. |
+| `limit` | Optional. Maximum number of jobs to return, from the top of the queue. Without it, all jobs are returned. |
+
+Sizes are in bytes, the speed in bytes per second and durations in seconds. The job statuses are
+`downloading`, `queued`, `paused`, `fetching` (extra repair files), `grabbing` (fetching the NZB file),
+`checking` and `propagating`. While the downloader runs, SABnzbd reports every job that is not paused as
+`downloading`; `queued` only appears while the downloader is paused. The priorities are `force`, `repair`,
+`high`, `normal` and `low`. Values of a newer SABnzbd version are `unknown`.
+
+```yaml
+action: ha_sabnzbd.get_queue
+data:
+  config_entry_id: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
+  limit: 2
+response_variable: queue
+```
+
+```yaml
+status: downloading
+speed: 9061366
+size: 6803286917
+size_left: 3213413581
+time_left: 346
+total_jobs: 3
+jobs:
+  - id: SABnzbd_nzo_kyt1f0
+    name: Ubuntu.24.04.Desktop.amd64
+    position: 0
+    status: downloading
+    priority: normal
+    category: software
+    labels: []
+    progress: 59
+    size: 6012660613
+    size_left: 2422787277
+    time_left: 261
+    added: "2026-12-16T19:00:00+00:00"
+  - id: SABnzbd_nzo_p86tgx
+    name: Debian.13.Netinstall.amd64
+    position: 1
+    status: downloading
+    priority: high
+    category: null
+    labels:
+      - DUPLICATE
+    progress: 0
+    size: 790626304
+    size_left: 790626304
+    time_left: 346
+    added: "2026-12-16T20:00:00+00:00"
+```
+
+`time_left` of a job counts until the job is done, so it includes the jobs before it. `total_jobs` counts
+all jobs, also when `limit` returns fewer. `added` is missing (`null`) before SABnzbd 4.5.3.
+
+### Example: progress of the current download
+
+A template sensor that asks for the first job every minute:
+
+```yaml
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: /1
+    actions:
+      - action: ha_sabnzbd.get_queue
+        data:
+          config_entry_id: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
+          limit: 1
+        response_variable: queue
+    sensor:
+      - name: SABnzbd current download
+        unique_id: sabnzbd_current_download
+        unit_of_measurement: "%"
+        state: "{{ queue.jobs[0].progress if queue.jobs else 0 }}"
+        attributes:
+          job: "{{ queue.jobs[0].name if queue.jobs else none }}"
+          minutes_left: "{{ (queue.jobs[0].time_left / 60) | round if queue.jobs else 0 }}"
+```
+
+### Example: list the queue in a notification
+
+```yaml
+sequence:
+  - action: ha_sabnzbd.get_queue
+    data:
+      config_entry_id: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
+    response_variable: queue
+  - action: notify.notify
+    data:
+      title: "SABnzbd: {{ queue.total_jobs }} jobs"
+      message: >-
+        {% for job in queue.jobs %}
+        {{ job.name }}: {{ job.progress }} %, {{ (job.size_left / 1024**3) | round(2) }} GiB left
+        {% endfor %}
+```
+
+### Example: limit the speed during working hours
+
+```yaml
+triggers:
+  - trigger: time
+    at: "08:00:00"
+actions:
+  - action: number.set_value
+    target:
+      entity_id: number.sabnzbd_nas_local_8080_speed_limit
+    data:
+      value: 30
+```
+
+## Data updates
+
+The integration polls SABnzbd: the state, speed, queue and disk space every 30 seconds, and the downloaded
+totals every minute. The buttons and the speed limit update the entities right after they are used. The
+queue action always asks SABnzbd, so it returns the current queue.
+
+While SABnzbd cannot be reached, its entities are unavailable, and the log notes when it is reachable again.
+
+## Supported versions
+
+SABnzbd 4.0 or newer, on any platform, including the SABnzbd app for Home Assistant. Older versions are
+rejected during setup.
+
+## Known limitations
+
+- SABnzbd leaves paused jobs out of the queue size, what is left, the time left and the queue count. The
+  queue action returns them with their own sizes.
+- The disk space sensors refer to the folder for incomplete downloads, like those of the built-in
+  integration.
+- The speed limit is a percentage of the **Maximum line speed** in **Config → General** of SABnzbd. Without a
+  maximum line speed, SABnzbd ignores the limit and shows a warning.
+- SABnzbd announces no stable ID: the ID in its SSDP announcement changes with its IP address. After an
+  address change, a discovered server is offered again, and the existing entry needs the new address
+  through **Reconfigure**. A fixed IP address or a host name avoids this.
+- The integration does not add NZB files and does not show the history of SABnzbd.
+
+## Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| Cannot connect | Check the address and port in a browser. Add the path if SABnzbd runs below one, such as `/sabnzbd` for setups from before SABnzbd 4.4. For HTTPS with a self-signed certificate, turn off **Verify SSL certificate**. |
+| Invalid API key | Copy the **API Key**, not the **NZB Key**, from **Config → General → Security**. |
+| Access denied: hostname verification failed | SABnzbd only accepts its own host names. Add the host name you use to `host_whitelist` in **Config → Specials**, or use the IP address. |
+| Access denied: external internet access | SABnzbd treats Home Assistant as outside the local network. Allow **Full API** under **External internet access** in **Config → General**, or add the network of Home Assistant to `local_ranges` in **Config → Specials**. |
+| Configuration locked | Setting the speed limit changes the configuration of SABnzbd, which the option `config_lock` in its `sabnzbd.ini` forbids. |
+
+SABnzbd only gives the reason for a denied request while `api_warnings` in **Config → Specials** is on, which
+is the default.
+
+For more details, enable debug logging on the entry under **Settings → Devices & services → SABnzbd**, reproduce
+the problem and disable it again to download the log. The diagnostics of the entry hold the state of SABnzbd
+without the names of jobs and news servers.
+
+## Removal
+
+1. Go to **Settings → Devices & services → SABnzbd**, open the menu (⋮) of the entry and select **Delete**.
+2. Remove **SABnzbd** in the Marketplace, or delete `custom_components/ha_sabnzbd` for a manual
+   installation, and restart Home Assistant.
+
+## Development
+
+The integration ships its own client for the SABnzbd API, `aiosab`, in `custom_components/ha_sabnzbd/aiosab`.
+Its packaging, documentation and tests are in [`lib/aiosab`](lib/aiosab/README.md).
+
+```shell
+uv venv -p 3.14 .venv
+uv pip install -p .venv -r requirements_test.txt
+.venv/bin/pytest -c lib/aiosab/pyproject.toml lib/aiosab/tests --cov --cov-report= --cov-fail-under=0
+.venv/bin/pytest --cov --cov-append   # fails below 95 % coverage
+.venv/bin/ruff check . && .venv/bin/ruff format --check .
+.venv/bin/mypy custom_components
+.venv/bin/pylint custom_components tests
+PYTHONPATH=custom_components/ha_sabnzbd:lib/aiosab/tests .venv/bin/pylint lib/aiosab/tests
+```
+
+## Continuous integration
+
+- **Validate**: hassfest and the Marketplace repository validation, on every PR, on `main` and nightly.
+- **CI**: Ruff, mypy (strict) and pylint with the configuration of Home Assistant Core, and pytest with a
+  coverage minimum of 95 %.
+- **Release**: publishing a GitHub release with a tag like `v0.1.0` writes that version into the
+  `manifest.json` inside `ha_sabnzbd.zip` and attaches the zip to the release. The Marketplace
+  installs this zip. In the repository, `version` in `manifest.json` stays at the placeholder `0.0.0`
+  and is never bumped by hand.
