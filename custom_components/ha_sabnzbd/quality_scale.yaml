@@ -6,7 +6,12 @@ rules:
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done
-  dependency-transparency: done
+  dependency-transparency:
+    status: done
+    comment: |
+      The client aiosab is developed in this repository, under the MIT
+      license, and ships inside the integration. Its only requirement,
+      mashumaro, is published on PyPI.
   docs-actions: done
   docs-conditions:
     status: exempt
@@ -68,16 +73,16 @@ rules:
   exception-translations: done
   icon-translations: done
   reconfiguration-flow: done
-  repair-issues:
-    status: exempt
-    comment: |
-      There are no problems that the user can fix outside of the
-      reauthentication and reconfiguration flows.
+  repair-issues: done
   stale-devices:
     status: exempt
     comment: Service type integration with a single device per entry.
 
   # Platinum
-  async-dependency: done
+  async-dependency:
+    status: done
+    comment: |
+      The client aiosab is part of this repository, released under the MIT
+      license and tested in its CI. It ships inside the integration.
   inject-websession: done
   strict-typing: done

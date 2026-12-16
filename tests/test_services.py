@@ -8,9 +8,11 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, SnapshotAssertion
 
 from custom_components.ha_sabnzbd.aiosab import (
+    AccessDenial,
     JobPriority,
     JobStatus,
     SabnzbdConnectionError,
+    SabnzbdForbiddenError,
 )
 from custom_components.ha_sabnzbd.const import DOMAIN
 from custom_components.ha_sabnzbd.services import SabnzbdService, SabnzbdServiceArgument
@@ -99,13 +101,22 @@ async def test_get_queue_unknown_values(
 
 
 @pytest.mark.usefixtures("init_integration")
+@pytest.mark.parametrize(
+    ("error", "translation_key"),
+    [
+        (SabnzbdConnectionError(), "cannot_connect"),
+        (SabnzbdForbiddenError(reason=AccessDenial.HOSTNAME), "hostname_denied"),
+    ],
+)
 async def test_get_queue_error(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_sabnzbd: AsyncMock,
+    error: Exception,
+    translation_key: str,
 ) -> None:
     """Test errors of the API are raised as translated errors."""
-    mock_sabnzbd.queue.side_effect = SabnzbdConnectionError()
+    mock_sabnzbd.queue.side_effect = error
 
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call(
@@ -117,7 +128,7 @@ async def test_get_queue_error(
         )
 
     assert err.value.translation_domain == DOMAIN
-    assert err.value.translation_key == "cannot_connect"
+    assert err.value.translation_key == translation_key
 
 
 @pytest.mark.usefixtures("init_integration")

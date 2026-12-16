@@ -7,27 +7,24 @@ from homeassistant.exceptions import (
     ConfigEntryError,
     ConfigEntryNotReady,
 )
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .aiosab import (
     SabnzbdAuthenticationError,
     SabnzbdClient,
-    SabnzbdConnectionError,
     SabnzbdError,
-    SabnzbdForbiddenError,
-    SabnzbdNzbKeyError,
     SabnzbdUnsupportedVersionError,
 )
-from .const import DOMAIN
+from .const import DOMAIN, ISSUE_UNSUPPORTED_VERSION
 from .coordinator import (
     SabnzbdConfigEntry,
     SabnzbdData,
     SabnzbdQueueCoordinator,
     SabnzbdServerStatsCoordinator,
 )
-from .helpers import forbidden_translation
+from .helpers import error_translation
 from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [
@@ -70,19 +67,31 @@ async def async_unload_entry(hass: HomeAssistant, entry: SabnzbdConfigEntry) -> 
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: SabnzbdConfigEntry) -> None:
+    """Remove the repair issue of a removed config entry."""
+    ir.async_delete_issue(hass, DOMAIN, _unsupported_version_issue_id(entry))
+
+
+def _unsupported_version_issue_id(entry: SabnzbdConfigEntry) -> str:
+    """Return the ID of the repair issue about an unsupported version."""
+    return f"{ISSUE_UNSUPPORTED_VERSION}_{entry.entry_id}"
+
+
 async def _get_sabnzbd_api(
     hass: HomeAssistant,
     entry: SabnzbdConfigEntry,
 ) -> SabnzbdClient:
-    """Create and initialize the SABnzbd client."""
+    """Create and initialize the SABnzbd client.
+
+    An unsupported version of SABnzbd is reported in a repair issue, since
+    only an update of SABnzbd fixes it.
+    """
 
     try:
         api = SabnzbdClient(
             entry.data[CONF_URL],
             entry.data[CONF_API_KEY],
-            session=async_get_clientsession(
-                hass, entry.data.get(CONF_VERIFY_SSL, True)
-            ),
+            session=async_get_clientsession(hass, entry.data[CONF_VERIFY_SSL]),
         )
     except ValueError as err:
         # The stored URL is not an absolute http or https URL.
@@ -91,39 +100,39 @@ async def _get_sabnzbd_api(
             translation_key="cannot_connect",
         ) from err
 
+    issue_id = _unsupported_version_issue_id(entry)
     try:
         await api.initialize()
-    except SabnzbdConnectionError as err:
-        raise ConfigEntryNotReady(
-            translation_domain=DOMAIN,
-            translation_key="cannot_connect",
-        ) from err
-    except SabnzbdNzbKeyError as err:
-        raise ConfigEntryAuthFailed(
-            translation_domain=DOMAIN,
-            translation_key="nzb_key",
-        ) from err
     except SabnzbdAuthenticationError as err:
+        key, placeholders = error_translation(err)
         raise ConfigEntryAuthFailed(
-            translation_domain=DOMAIN,
-            translation_key="invalid_api_key",
-        ) from err
-    except SabnzbdForbiddenError as err:
-        key, placeholders = forbidden_translation(err)
-        raise ConfigEntryError(
             translation_domain=DOMAIN,
             translation_key=key,
             translation_placeholders=placeholders,
         ) from err
     except SabnzbdUnsupportedVersionError as err:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key=ISSUE_UNSUPPORTED_VERSION,
+            translation_placeholders={"title": entry.title, "version": err.version},
+        )
         raise ConfigEntryError(
             translation_domain=DOMAIN,
             translation_key="unsupported_version",
         ) from err
     except SabnzbdError as err:
+        # Connection problems and denials of access, which the user fixes
+        # in SABnzbd, are retried.
+        key, placeholders = error_translation(err)
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
-            translation_key="cannot_connect",
+            translation_key=key,
+            translation_placeholders=placeholders,
         ) from err
-    else:
-        return api
+
+    ir.async_delete_issue(hass, DOMAIN, issue_id)
+    return api

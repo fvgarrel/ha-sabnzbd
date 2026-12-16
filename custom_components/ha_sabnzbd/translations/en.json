@@ -7,9 +7,12 @@
       "reconfigure_successful": "Re-configuration was successful"
     },
     "error": {
-      "cannot_connect": "Cannot connect to SABnzbd. Check the host or URL, and disable Verify SSL certificate if SABnzbd uses a self-signed certificate.",
-      "forbidden": "SABnzbd denied access. Check its External internet access setting and, if you connect with a host name, its host_whitelist setting.",
+      "cannot_connect": "Cannot connect to SABnzbd. Check the host or URL.",
+      "external_access_denied": "SABnzbd denied access because it treats Home Assistant as a system outside the local network. Set External internet access in Config > General > Security to Full API, or add the network of Home Assistant to local_ranges in Config > Special.",
+      "forbidden": "SABnzbd denied access.",
+      "hostname_denied": "SABnzbd does not accept the host name in the URL. Add it to host_whitelist in Config > Special, or connect with the IP address.",
       "invalid_api_key": "Invalid API key",
+      "invalid_certificate": "The SSL certificate of SABnzbd is not valid. Disable Verify SSL certificate if SABnzbd uses a self-signed certificate.",
       "nzb_key": "This is the NZB key, which only allows adding NZB files. Enter the API key.",
       "unknown": "Unexpected error",
       "unsupported_version": "SABnzbd 4.0 or newer is required."
@@ -134,14 +137,23 @@
     "cannot_connect": {
       "message": "Cannot connect to SABnzbd."
     },
-    "forbidden": {
-      "message": "SABnzbd denied access. Check its External internet access setting and, if you connect with a host name, its host_whitelist setting."
+    "config_locked": {
+      "message": "The configuration of SABnzbd is locked. Set config_lock to 0 in sabnzbd.ini to allow changes."
     },
-    "forbidden_reason": {
-      "message": "SABnzbd denied access: {reason}"
+    "external_access_denied": {
+      "message": "SABnzbd denied access because it treats Home Assistant as a system outside the local network. Set External internet access in Config > General > Security to Full API, or add the network of Home Assistant to local_ranges in Config > Special."
+    },
+    "forbidden": {
+      "message": "SABnzbd denied access."
+    },
+    "hostname_denied": {
+      "message": "SABnzbd does not accept the host name in the URL. Add it to host_whitelist in Config > Special, or connect with the IP address."
     },
     "invalid_api_key": {
       "message": "SABnzbd rejected the API key."
+    },
+    "invalid_certificate": {
+      "message": "The SSL certificate of SABnzbd is not valid."
     },
     "nzb_key": {
       "message": "The key is the NZB key of SABnzbd, which only allows adding NZB files. The API key is needed."
@@ -151,6 +163,12 @@
     },
     "unsupported_version": {
       "message": "SABnzbd 4.0 or newer is required."
+    }
+  },
+  "issues": {
+    "unsupported_version": {
+      "description": "{title} runs SABnzbd {version}, but the integration needs SABnzbd 4.0 or newer. Update SABnzbd, then reload the entry.",
+      "title": "Unsupported SABnzbd version"
     }
   },
   "services": {

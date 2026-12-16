@@ -21,7 +21,7 @@ async def async_get_config_entry_diagnostics(
         "sabnzbd_version": entry.runtime_data.queue.api.server_version,
         "entry": {
             "https": entry.data[CONF_URL].startswith("https://"),
-            "verify_ssl": entry.data.get(CONF_VERIFY_SSL, True),
+            "verify_ssl": entry.data[CONF_VERIFY_SSL],
             "discovered": entry.unique_id is not None,
         },
         "data": {

@@ -1,6 +1,7 @@
 """Tests for the SABnzbd sensor platform."""
 
 from dataclasses import replace
+from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
@@ -13,6 +14,7 @@ from pytest_homeassistant.common import (
 )
 
 from custom_components.ha_sabnzbd.aiosab import (
+    AccessDenial,
     DownloaderStatus,
     SabnzbdAuthenticationError,
     SabnzbdConnectionError,
@@ -27,7 +29,7 @@ from custom_components.ha_sabnzbd.coordinator import (
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from . import setup_integration
 
@@ -123,17 +125,17 @@ async def test_unknown_status(
     [
         SabnzbdConnectionError(),
         SabnzbdForbiddenError(),
-        SabnzbdForbiddenError(detail="External internet access denied"),
+        SabnzbdForbiddenError(reason=AccessDenial.EXTERNAL_ACCESS),
         SabnzbdResponseError(),
     ],
-    ids=["cannot_connect", "forbidden", "forbidden_reason", "unknown"],
+    ids=["cannot_connect", "forbidden", "external_access_denied", "unknown"],
 )
 async def test_sensor_unavailable_on_error(
     hass: HomeAssistant,
     mock_sabnzbd: AsyncMock,
     freezer: FrozenDateTimeFactory,
     method: str,
-    interval: float,
+    interval: timedelta,
     entity_id: str,
     error: Exception,
 ) -> None:
@@ -174,3 +176,53 @@ async def test_sensor_rejected_key_starts_reauth(
     assert len(flows) == 1
     assert flows[0]["context"]["source"] == SOURCE_REAUTH
     assert flows[0]["context"]["entry_id"] == init_integration.entry_id
+
+
+async def test_device_version_update(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_sabnzbd: AsyncMock,
+    device_registry: dr.DeviceRegistry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test the device shows the version of an updated SABnzbd."""
+    mock_sabnzbd.queue.return_value = replace(
+        mock_sabnzbd.queue.return_value, version="5.3.0"
+    )
+
+    freezer.tick(UPDATE_INTERVAL_QUEUE)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    device = device_registry.async_get_device_by_identifier(
+        (DOMAIN, init_integration.entry_id), init_integration.entry_id
+    )
+    assert device is not None
+    assert device.sw_version == "5.3.0"
+
+
+async def test_device_version_update_without_device(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_sabnzbd: AsyncMock,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """Test a new version is ignored while the entry has no device.
+
+    Without entities, nothing creates the device and nothing polls, so the
+    queue is refreshed directly.
+    """
+    with patch("custom_components.ha_sabnzbd.PLATFORMS", []):
+        await setup_integration(hass, mock_config_entry)
+    mock_sabnzbd.queue.return_value = replace(
+        mock_sabnzbd.queue.return_value, version="5.3.0"
+    )
+
+    coordinator = mock_config_entry.runtime_data.queue
+    await coordinator.async_refresh()
+
+    assert coordinator.last_update_success
+    assert coordinator.data.version == "5.3.0"
+    assert not dr.async_entries_for_config_entry(
+        device_registry, mock_config_entry.entry_id
+    )

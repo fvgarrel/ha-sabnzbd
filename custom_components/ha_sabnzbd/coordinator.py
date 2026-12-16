@@ -6,22 +6,20 @@ from datetime import timedelta
 from typing import override
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .aiosab import (
     Queue,
     SabnzbdAuthenticationError,
     SabnzbdClient,
-    SabnzbdConnectionError,
     SabnzbdError,
-    SabnzbdForbiddenError,
-    SabnzbdNzbKeyError,
     ServerStats,
 )
 from .const import DOMAIN, LOGGER
-from .helpers import forbidden_translation
+from .helpers import error_translation
 
 type SabnzbdConfigEntry = ConfigEntry[SabnzbdData]
 
@@ -66,32 +64,19 @@ class SabnzbdCoordinator[DataT](DataUpdateCoordinator[DataT]):
         """Update data via internal method."""
         try:
             return await self._async_update_data_internal()
-        except SabnzbdConnectionError as err:
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="cannot_connect",
-            ) from err
-        except SabnzbdNzbKeyError as err:
-            raise ConfigEntryAuthFailed(
-                translation_domain=DOMAIN,
-                translation_key="nzb_key",
-            ) from err
         except SabnzbdAuthenticationError as err:
+            key, placeholders = error_translation(err)
             raise ConfigEntryAuthFailed(
-                translation_domain=DOMAIN,
-                translation_key="invalid_api_key",
-            ) from err
-        except SabnzbdForbiddenError as err:
-            key, placeholders = forbidden_translation(err)
-            raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key=key,
                 translation_placeholders=placeholders,
             ) from err
         except SabnzbdError as err:
+            key, placeholders = error_translation(err)
             raise UpdateFailed(
                 translation_domain=DOMAIN,
-                translation_key="unknown",
+                translation_key=key,
+                translation_placeholders=placeholders,
             ) from err
 
     @abstractmethod
@@ -124,7 +109,20 @@ class SabnzbdQueueCoordinator(SabnzbdCoordinator[Queue]):
         The entities only need the totals, so only the first job is fetched;
         SABnzbd returns all jobs without a limit.
         """
-        return await self.api.queue(limit=1)
+        queue = await self.api.queue(limit=1)
+        if self.data is not None and queue.version != self.data.version:
+            self._async_update_device_version(queue.version)
+        return queue
+
+    @callback
+    def _async_update_device_version(self, version: str) -> None:
+        """Show the version of SABnzbd after an update in the device."""
+        entry_id = self.config_entry.entry_id
+        device_registry = dr.async_get(self.hass)
+        if device := device_registry.async_get_device_by_identifier(
+            (DOMAIN, entry_id), entry_id
+        ):
+            device_registry.async_update_device(device.id, sw_version=version)
 
 
 class SabnzbdServerStatsCoordinator(SabnzbdCoordinator[ServerStats]):

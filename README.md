@@ -214,7 +214,7 @@ While SABnzbd cannot be reached, its entities are unavailable, and the log notes
 ## Supported versions
 
 SABnzbd 4.0 or newer, on any platform, including the SABnzbd app for Home Assistant. Older versions are
-rejected during setup.
+rejected during setup, and a configured server that is downgraded raises a repair issue.
 
 ## Known limitations
 
@@ -233,11 +233,13 @@ rejected during setup.
 
 | Problem | Solution |
 | --- | --- |
-| Cannot connect | Check the address and port in a browser. Add the path if SABnzbd runs below one, such as `/sabnzbd` for setups from before SABnzbd 4.4. For HTTPS with a self-signed certificate, turn off **Verify SSL certificate**. |
+| Cannot connect | Check the address and port in a browser. SABnzbd answers at the root of its port, so a path is only needed behind a reverse proxy that serves it below one, such as `/sabnzbd`. |
+| Invalid SSL certificate | For HTTPS with a self-signed certificate, which is the default of SABnzbd, turn off **Verify SSL certificate**. |
 | Invalid API key | Copy the **API Key**, not the **NZB Key**, from **Config → General → Security**. |
 | Access denied: hostname verification failed | SABnzbd only accepts its own host names. Add the host name you use to `host_whitelist` in **Config → Specials**, or use the IP address. |
 | Access denied: external internet access | SABnzbd treats Home Assistant as outside the local network. Allow **Full API** under **External internet access** in **Config → General**, or add the network of Home Assistant to `local_ranges` in **Config → Specials**. |
 | Configuration locked | Setting the speed limit changes the configuration of SABnzbd, which the option `config_lock` in its `sabnzbd.ini` forbids. |
+| Repair: unsupported SABnzbd version | Update SABnzbd to 4.0 or newer, then reload the entry. |
 
 SABnzbd only gives the reason for a denied request while `api_warnings` in **Config → Specials** is on, which
 is the default.

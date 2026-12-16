@@ -6,7 +6,10 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_sabnzbd.aiosab import (
+    AccessDenial,
+    SabnzbdApiError,
     SabnzbdAuthenticationError,
+    SabnzbdCertificateError,
     SabnzbdConnectionError,
     SabnzbdForbiddenError,
     SabnzbdNzbKeyError,
@@ -16,10 +19,42 @@ from custom_components.ha_sabnzbd.aiosab import (
 from custom_components.ha_sabnzbd.const import DOMAIN
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 
 from . import setup_integration
 from .const import SERVER_URL
+
+ISSUE_ID = "unsupported_version_01KCKWS9RD5N1J8Y6FJ0R0PA5T"
+
+# Errors of the client that fail the setup, with the state of the entry and
+# the translation key of the error.
+SETUP_ERRORS = [
+    (SabnzbdConnectionError(), ConfigEntryState.SETUP_RETRY, "cannot_connect"),
+    (
+        SabnzbdCertificateError(),
+        ConfigEntryState.SETUP_RETRY,
+        "invalid_certificate",
+    ),
+    (SabnzbdNzbKeyError(), ConfigEntryState.SETUP_ERROR, "nzb_key"),
+    (SabnzbdAuthenticationError(), ConfigEntryState.SETUP_ERROR, "invalid_api_key"),
+    (SabnzbdForbiddenError(), ConfigEntryState.SETUP_RETRY, "forbidden"),
+    (
+        SabnzbdForbiddenError(reason=AccessDenial.EXTERNAL_ACCESS),
+        ConfigEntryState.SETUP_RETRY,
+        "external_access_denied",
+    ),
+    (
+        SabnzbdForbiddenError(reason=AccessDenial.HOSTNAME),
+        ConfigEntryState.SETUP_RETRY,
+        "hostname_denied",
+    ),
+    (
+        SabnzbdApiError(detail="Missing argument"),
+        ConfigEntryState.SETUP_RETRY,
+        "api_error",
+    ),
+    (SabnzbdResponseError(), ConfigEntryState.SETUP_RETRY, "unknown"),
+]
 
 
 async def test_load_unload_config_entry(
@@ -42,7 +77,6 @@ async def test_load_unload_config_entry(
 
 @pytest.mark.usefixtures("init_integration")
 async def test_device(
-    hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     device_registry: dr.DeviceRegistry,
 ) -> None:
@@ -61,28 +95,7 @@ async def test_device(
 
 
 @pytest.mark.parametrize(
-    ("side_effect", "expected_state", "expected_error_key"),
-    [
-        (SabnzbdConnectionError(), ConfigEntryState.SETUP_RETRY, "cannot_connect"),
-        (SabnzbdNzbKeyError(), ConfigEntryState.SETUP_ERROR, "nzb_key"),
-        (
-            SabnzbdAuthenticationError(),
-            ConfigEntryState.SETUP_ERROR,
-            "invalid_api_key",
-        ),
-        (SabnzbdForbiddenError(), ConfigEntryState.SETUP_ERROR, "forbidden"),
-        (
-            SabnzbdForbiddenError(detail="External internet access denied"),
-            ConfigEntryState.SETUP_ERROR,
-            "forbidden_reason",
-        ),
-        (
-            SabnzbdUnsupportedVersionError(),
-            ConfigEntryState.SETUP_ERROR,
-            "unsupported_version",
-        ),
-        (SabnzbdResponseError(), ConfigEntryState.SETUP_RETRY, "cannot_connect"),
-    ],
+    ("side_effect", "expected_state", "expected_error_key"), SETUP_ERRORS
 )
 async def test_setup_config_error_handling(
     hass: HomeAssistant,
@@ -99,6 +112,61 @@ async def test_setup_config_error_handling(
 
     assert mock_config_entry.state is expected_state
     assert mock_config_entry.error_reason_translation_key == expected_error_key
+
+
+async def test_setup_unsupported_version(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_sabnzbd: AsyncMock,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test an unsupported version fails the setup with a repair issue.
+
+    The issue is removed once the server is updated.
+    """
+    mock_sabnzbd.initialize.side_effect = SabnzbdUnsupportedVersionError(
+        version="3.7.2"
+    )
+
+    await setup_integration(hass, mock_config_entry)
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert mock_config_entry.error_reason_translation_key == "unsupported_version"
+    issue = issue_registry.async_get_issue(DOMAIN, ISSUE_ID)
+    assert issue is not None
+    assert issue.severity is ir.IssueSeverity.ERROR
+    assert not issue.is_fixable
+    assert issue.translation_key == "unsupported_version"
+    assert issue.translation_placeholders == {
+        "title": "SABnzbd @ sabnzbd.example.com:8080",
+        "version": "3.7.2",
+    }
+
+    mock_sabnzbd.initialize.side_effect = None
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert issue_registry.async_get_issue(DOMAIN, ISSUE_ID) is None
+
+
+async def test_remove_entry_deletes_issue(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_sabnzbd: AsyncMock,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Test removing an entry removes its repair issue."""
+    mock_sabnzbd.initialize.side_effect = SabnzbdUnsupportedVersionError(
+        version="3.7.2"
+    )
+    await setup_integration(hass, mock_config_entry)
+    assert issue_registry.async_get_issue(DOMAIN, ISSUE_ID) is not None
+
+    await hass.config_entries.async_remove(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert issue_registry.async_get_issue(DOMAIN, ISSUE_ID) is None
 
 
 @pytest.mark.parametrize(
@@ -139,23 +207,7 @@ async def test_setup_invalid_url(
 
 @pytest.mark.parametrize("method", ["queue", "server_stats"])
 @pytest.mark.parametrize(
-    ("side_effect", "expected_state", "expected_error_key"),
-    [
-        (SabnzbdConnectionError(), ConfigEntryState.SETUP_RETRY, "cannot_connect"),
-        (SabnzbdNzbKeyError(), ConfigEntryState.SETUP_ERROR, "nzb_key"),
-        (
-            SabnzbdAuthenticationError(),
-            ConfigEntryState.SETUP_ERROR,
-            "invalid_api_key",
-        ),
-        (SabnzbdForbiddenError(), ConfigEntryState.SETUP_RETRY, "forbidden"),
-        (
-            SabnzbdForbiddenError(detail="Access denied - Configuration locked"),
-            ConfigEntryState.SETUP_RETRY,
-            "forbidden_reason",
-        ),
-        (SabnzbdResponseError(), ConfigEntryState.SETUP_RETRY, "unknown"),
-    ],
+    ("side_effect", "expected_state", "expected_error_key"), SETUP_ERRORS
 )
 async def test_first_refresh_error_handling(
     hass: HomeAssistant,

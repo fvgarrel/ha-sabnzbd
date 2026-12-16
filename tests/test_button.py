@@ -10,8 +10,10 @@ from pytest_homeassistant.common import (
 )
 
 from custom_components.ha_sabnzbd.aiosab import (
+    AccessDenial,
     SabnzbdApiError,
     SabnzbdAuthenticationError,
+    SabnzbdCertificateError,
     SabnzbdConnectionError,
     SabnzbdForbiddenError,
     SabnzbdNzbKeyError,
@@ -74,13 +76,22 @@ async def test_press(
     ("error", "translation_key", "placeholders"),
     [
         (SabnzbdConnectionError(), "cannot_connect", None),
+        (SabnzbdCertificateError(), "invalid_certificate", None),
         (SabnzbdNzbKeyError(), "nzb_key", None),
         (SabnzbdAuthenticationError(), "invalid_api_key", None),
         (SabnzbdForbiddenError(), "forbidden", None),
         (
-            SabnzbdForbiddenError(detail="Access denied - Configuration locked"),
-            "forbidden_reason",
-            {"reason": "Access denied - Configuration locked"},
+            SabnzbdForbiddenError(
+                detail="External internet access denied - https://sabnzbd.org/access-denied",
+                reason=AccessDenial.EXTERNAL_ACCESS,
+            ),
+            "external_access_denied",
+            None,
+        ),
+        (
+            SabnzbdForbiddenError(reason=AccessDenial.HOSTNAME),
+            "hostname_denied",
+            None,
         ),
         (
             SabnzbdApiError(detail="Not available"),

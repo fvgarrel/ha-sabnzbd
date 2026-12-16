@@ -9,7 +9,10 @@ from pytest_homeassistant.common import (
     snapshot_platform,
 )
 
-from custom_components.ha_sabnzbd.aiosab import SabnzbdConnectionError
+from custom_components.ha_sabnzbd.aiosab import (
+    SabnzbdConfigLockedError,
+    SabnzbdConnectionError,
+)
 from custom_components.ha_sabnzbd.const import DOMAIN
 from homeassistant.components.number import (
     ATTR_VALUE,
@@ -57,11 +60,25 @@ async def test_set_speed_limit(hass: HomeAssistant, mock_sabnzbd: AsyncMock) -> 
 
 
 @pytest.mark.usefixtures("init_integration")
+@pytest.mark.parametrize(
+    ("error", "translation_key"),
+    [
+        (SabnzbdConnectionError(), "cannot_connect"),
+        (SabnzbdConfigLockedError(detail="Configuration locked"), "config_locked"),
+    ],
+)
 async def test_set_speed_limit_error(
-    hass: HomeAssistant, mock_sabnzbd: AsyncMock
+    hass: HomeAssistant,
+    mock_sabnzbd: AsyncMock,
+    error: Exception,
+    translation_key: str,
 ) -> None:
-    """Test errors of the API are raised as translated errors."""
-    mock_sabnzbd.set_speed_limit.side_effect = SabnzbdConnectionError()
+    """Test errors of the API are raised as translated errors.
+
+    The speed limit is a setting, which SABnzbd refuses to change while its
+    configuration is locked.
+    """
+    mock_sabnzbd.set_speed_limit.side_effect = error
 
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call(
@@ -72,4 +89,5 @@ async def test_set_speed_limit_error(
         )
 
     assert err.value.translation_domain == DOMAIN
-    assert err.value.translation_key == "cannot_connect"
+    assert err.value.translation_key == translation_key
+    assert err.value.translation_placeholders is None

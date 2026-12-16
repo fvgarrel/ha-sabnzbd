@@ -7,9 +7,12 @@
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich"
     },
     "error": {
-      "cannot_connect": "Keine Verbindung zu SABnzbd möglich. Prüfe Host oder URL und deaktiviere „SSL-Zertifikat überprüfen“, wenn SABnzbd ein selbstsigniertes Zertifikat nutzt.",
-      "forbidden": "SABnzbd hat den Zugriff verweigert. Prüfe in SABnzbd die Einstellung „Externer Internetzugriff“ und, wenn du dich mit einem Hostnamen verbindest, die Einstellung host_whitelist.",
+      "cannot_connect": "Keine Verbindung zu SABnzbd möglich. Prüfe Host oder URL.",
+      "external_access_denied": "SABnzbd hat den Zugriff verweigert, weil es Home Assistant als System außerhalb des lokalen Netzwerks behandelt. Setze „Externer Internetzugriff“ unter Einstellungen > Allgemein > Sicherheit auf „Ganze API“ oder füge das Netzwerk von Home Assistant unter Einstellungen > Spezial zu local_ranges hinzu.",
+      "forbidden": "SABnzbd hat den Zugriff verweigert.",
+      "hostname_denied": "SABnzbd akzeptiert den Hostnamen in der URL nicht. Füge ihn unter Einstellungen > Spezial zu host_whitelist hinzu oder verbinde dich mit der IP-Adresse.",
       "invalid_api_key": "Ungültiger API-Schlüssel",
+      "invalid_certificate": "Das SSL-Zertifikat von SABnzbd ist ungültig. Deaktiviere „SSL-Zertifikat überprüfen“, wenn SABnzbd ein selbstsigniertes Zertifikat nutzt.",
       "nzb_key": "Das ist der NZB-Schlüssel, der nur das Hinzufügen von NZB-Dateien erlaubt. Gib den API-Schlüssel ein.",
       "unknown": "Unerwarteter Fehler",
       "unsupported_version": "SABnzbd 4.0 oder neuer wird benötigt."
@@ -134,14 +137,23 @@
     "cannot_connect": {
       "message": "Keine Verbindung zu SABnzbd möglich."
     },
-    "forbidden": {
-      "message": "SABnzbd hat den Zugriff verweigert. Prüfe in SABnzbd die Einstellung „Externer Internetzugriff“ und, wenn du dich mit einem Hostnamen verbindest, die Einstellung host_whitelist."
+    "config_locked": {
+      "message": "Die Konfiguration von SABnzbd ist gesperrt. Setze config_lock in der sabnzbd.ini auf 0, um Änderungen zu erlauben."
     },
-    "forbidden_reason": {
-      "message": "SABnzbd hat den Zugriff verweigert: {reason}"
+    "external_access_denied": {
+      "message": "SABnzbd hat den Zugriff verweigert, weil es Home Assistant als System außerhalb des lokalen Netzwerks behandelt. Setze „Externer Internetzugriff“ unter Einstellungen > Allgemein > Sicherheit auf „Ganze API“ oder füge das Netzwerk von Home Assistant unter Einstellungen > Spezial zu local_ranges hinzu."
+    },
+    "forbidden": {
+      "message": "SABnzbd hat den Zugriff verweigert."
+    },
+    "hostname_denied": {
+      "message": "SABnzbd akzeptiert den Hostnamen in der URL nicht. Füge ihn unter Einstellungen > Spezial zu host_whitelist hinzu oder verbinde dich mit der IP-Adresse."
     },
     "invalid_api_key": {
       "message": "SABnzbd hat den API-Schlüssel abgelehnt."
+    },
+    "invalid_certificate": {
+      "message": "Das SSL-Zertifikat von SABnzbd ist ungültig."
     },
     "nzb_key": {
       "message": "Der Schlüssel ist der NZB-Schlüssel von SABnzbd, der nur das Hinzufügen von NZB-Dateien erlaubt. Der API-Schlüssel wird benötigt."
@@ -151,6 +163,12 @@
     },
     "unsupported_version": {
       "message": "SABnzbd 4.0 oder neuer wird benötigt."
+    }
+  },
+  "issues": {
+    "unsupported_version": {
+      "description": "Auf {title} läuft SABnzbd {version}, die Integration benötigt aber SABnzbd 4.0 oder neuer. Aktualisiere SABnzbd und lade den Eintrag danach neu.",
+      "title": "Nicht unterstützte SABnzbd-Version"
     }
   },
   "services": {
