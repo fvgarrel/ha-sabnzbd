@@ -7,8 +7,10 @@ import aiohttp
 from aiosab import (
     AccessDenial,
     DownloaderStatus,
+    FullStatus,
     JobPriority,
     JobStatus,
+    PostProcessing,
     Queue,
     QueueJob,
     SabnzbdAuthenticationError,
@@ -19,8 +21,12 @@ from aiosab import (
     SabnzbdNzbKeyError,
     SabnzbdResponseError,
     SabnzbdUnsupportedVersionError,
+    ServerConnection,
     ServerStatistics,
     ServerStats,
+    ServerStatus,
+    StatusWarning,
+    WarningLevel,
     parse_version,
     server_url_of,
 )
@@ -30,6 +36,7 @@ import pytest
 from yarl import URL
 
 SERVER_URL = "https://sabnzbd.example.com"
+KIBI = 1024
 MEBI = 1024**2
 GIBI = 1024**3
 
@@ -382,6 +389,14 @@ async def test_queue(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
         complete_disk_free=round(3127.88 * GIBI),
         complete_disk_size=round(7448.42 * GIBI),
         warnings=2,
+        finish_action=None,
+        quota_enabled=True,
+        quota=round(500.0 * GIBI),
+        quota_left=round(123.4 * GIBI),
+        cache_articles=12,
+        cache_size=round(6.3 * MEBI),
+        start=0,
+        limit=0,
         jobs=[
             QueueJob(
                 nzo_id="SABnzbd_nzo_kyt1f0",
@@ -391,11 +406,16 @@ async def test_queue(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
                 priority=JobPriority.NORMAL,
                 category="software",
                 script=None,
+                post_processing=PostProcessing.DELETE,
+                password=None,
                 labels=[],
                 size=round(5734.12 * MEBI),
                 size_left=round(2310.55 * MEBI),
+                size_missing=round(1.25 * MEBI),
                 percentage=59,
                 time_left=timedelta(minutes=4, seconds=21),
+                direct_unpack="03/10",
+                average_age=timedelta(days=12),
                 time_added=datetime(2026, 12, 16, 19, 0, tzinfo=UTC),
             ),
             QueueJob(
@@ -406,11 +426,16 @@ async def test_queue(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
                 priority=JobPriority.HIGH,
                 category=None,
                 script=None,
+                post_processing=PostProcessing.UNPACK,
+                password="secret",
                 labels=["DUPLICATE"],
                 size=round(754 * MEBI),
                 size_left=round(754 * MEBI),
+                size_missing=0,
                 percentage=0,
                 time_left=timedelta(minutes=5, seconds=46),
+                direct_unpack=None,
+                average_age=timedelta(minutes=45),
                 time_added=datetime(2026, 12, 16, 20, 0, tzinfo=UTC),
             ),
             QueueJob(
@@ -421,11 +446,16 @@ async def test_queue(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
                 priority=JobPriority.LOW,
                 category="linux",
                 script=None,
+                post_processing=PostProcessing.NONE,
+                password=None,
                 labels=[],
                 size=round(2048.5 * MEBI),
                 size_left=round(1024.25 * MEBI),
+                size_missing=0,
                 percentage=50,
                 time_left=timedelta(),
+                direct_unpack=None,
+                average_age=None,
                 time_added=datetime(2026, 12, 16, 21, 0, tzinfo=UTC),
             ),
         ],
@@ -447,6 +477,9 @@ async def test_queue_sabnzbd_4_0(client: SabnzbdClient, sabnzbd: MockSabnzbd) ->
     assert queue.size == queue.size_left == 0
     assert queue.time_left == timedelta()
     assert queue.warnings == 0
+    assert queue.quota_enabled is False
+    assert queue.quota == queue.quota_left == 0
+    assert queue.cache_size == round(6.3 * MEBI)
     assert queue.jobs == []
 
 
@@ -551,12 +584,326 @@ async def test_server_stats(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None
                     datetime(2026, 12, 15).date(): 23364585063,
                     datetime(2026, 12, 16).date(): 10093173145,
                 },
+                articles_tried={datetime(2026, 12, 16).date(): 13456},
+                articles_failed={datetime(2026, 12, 16).date(): 12},
             ),
             "backup.example.org": ServerStatistics(
-                total=0, month=0, week=0, day=0, daily={}
+                total=0,
+                month=0,
+                week=0,
+                day=0,
+                daily={},
+                articles_tried={},
+                articles_failed={},
             ),
         },
     )
+
+
+async def test_server_stats_sabnzbd_4(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd
+) -> None:
+    """SABnzbd 4 sends the failed articles as articles_success."""
+    data = load_fixture("server_stats.json")
+    server = data["servers"]["news.example.com"]
+    server["articles_success"] = server.pop("articles_failed")
+    sabnzbd.reply("server_stats", data)
+
+    stats = await client.server_stats()
+
+    assert stats.servers["news.example.com"].articles_failed == {
+        datetime(2026, 12, 16).date(): 12
+    }
+
+
+_SERVERS_5_2 = [
+    ServerStatus(
+        name="news.example.com",
+        active=True,
+        active_connections=2,
+        max_connections=3,
+        connections=[
+            ServerConnection(
+                thread=1,
+                article="part1of40.part@example.com",
+                file_name="example.part1.rar",
+                job_name="Example.Release",
+            ),
+            ServerConnection(
+                thread=3,
+                article="b1.part@example.com",
+                file_name="example.part2.rar",
+                job_name="Example.Release",
+            ),
+        ],
+        ssl=True,
+        ssl_info="TLSv1.3 (TLS_AES_256_GCM_SHA384)",
+        ip_address="192.0.2.10",
+        canonical_name="news.example.com",
+        warning=None,
+        error=None,
+        priority=0,
+        optional=False,
+        speed=round(8.6 * MEBI),
+    ),
+    ServerStatus(
+        name="backup.example.org",
+        active=False,
+        active_connections=0,
+        max_connections=2,
+        connections=[],
+        ssl=True,
+        ssl_info=None,
+        ip_address=None,
+        canonical_name=None,
+        warning=None,
+        error="Cannot connect to server backup.example.org [Server name does not resolve]",
+        priority=1,
+        optional=True,
+        speed=0,
+    ),
+]
+
+_FULL_STATUS_5_2 = FullStatus(
+    version="5.2.0",
+    paused=False,
+    paused_all=False,
+    pause_remaining=None,
+    speed_limit_percentage=0,
+    speed_limit=0,
+    download_disk_free=round(57.11 * GIBI),
+    download_disk_size=round(251.97 * GIBI),
+    complete_disk_free=round(57.11 * GIBI),
+    complete_disk_size=round(251.97 * GIBI),
+    warnings=2,
+    finish_action=None,
+    quota_enabled=True,
+    quota=round(500.0 * GIBI),
+    quota_left=round(123.4 * GIBI),
+    cache_articles=0,
+    cache_size=0,
+    uptime=timedelta(days=3),
+    color_scheme="Auto",
+    help_url="https://sabnzbd.org/wiki/configuration/5.2/",
+    pid=150,
+    language="en",
+    right_to_left=False,
+    local_data_dir="/config",
+    home_dir="/config",
+    web_dir="/app/sabnzbd/interfaces/Glitter/templates",
+    url_base="",
+    windows=False,
+    macos=False,
+    power_options=False,
+    post_processing_pause_scheduled=False,
+    new_release="5.3.0",
+    new_release_url="https://github.com/sabnzbd/sabnzbd/releases/tag/5.3.0",
+    cache_buster="5.2.0-12237bd1914b0beedf1cbd4a57d46dace3f9e5fd",
+    log_file="/config/logs/sabnzbd.log",
+    web_log_file=None,
+    log_level=1,
+    config_file="/config/sabnzbd.ini",
+    orphaned_folders=["Old.Download"],
+    warning_messages=[
+        StatusWarning(
+            level=WarningLevel.WARNING,
+            text="Cannot connect to server backup.example.org "
+            "[Server name does not resolve]",
+            time=datetime(2026, 12, 16, 23, 0, tzinfo=UTC),
+            origin="downloader.py536",
+        ),
+        StatusWarning(
+            level=WarningLevel.WARNING,
+            text="Server backup.example.org will be ignored for 10 minutes",
+            time=datetime(2026, 12, 16, 23, 0, tzinfo=UTC),
+            origin="downloader.py538",
+        ),
+    ],
+    assembler_delays=0,
+    load_average="0.27 | 0.07 | 0.08 | V=118M R=76M",
+    pystone=245000,
+    download_dir="/config/Downloads/incomplete",
+    download_dir_speed=round(312.5 * MEBI),
+    complete_dir="/config/Downloads/complete",
+    complete_dir_speed=round(98.3 * MEBI),
+    internet_bandwidth=round(11.82 * MEBI),
+    servers=_SERVERS_5_2,
+)
+
+
+async def test_full_status(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """The status holds every field of SABnzbd 5.2, without the dashboard."""
+    sabnzbd.reply("fullstatus", load_fixture("fullstatus.json"))
+
+    assert await client.full_status() == _FULL_STATUS_5_2
+
+    request = sabnzbd.requests_of("fullstatus")[0]
+    assert request.query["skip_dashboard"] == "1"
+    assert "calculate_performance" not in request.query
+
+
+async def test_full_status_sabnzbd_4_0(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd
+) -> None:
+    """The status of SABnzbd 4.0 has older names and fewer server fields."""
+    sabnzbd.reply("fullstatus", load_fixture("fullstatus_4_0.json"))
+
+    status = await client.full_status()
+
+    assert status.version == "4.0.0"
+    assert status.new_release is None
+    assert status.new_release_url is None
+    assert status.help_url == "https://sabnzbd.org/wiki/"
+    assert status.url_base == "/sabnzbd"
+    assert status.cache_buster is None
+    assert status.uptime == timedelta()
+    assert status.quota == status.quota_left == 0
+    assert status.warning_messages == []
+    assert status.servers == [
+        ServerStatus(
+            name="news.example.com",
+            active=True,
+            active_connections=3,
+            max_connections=3,
+            connections=[
+                ServerConnection(
+                    thread=1,
+                    article="part1of40.part@example.com",
+                    file_name="example.part1.rar",
+                    job_name="Example.Release",
+                ),
+                ServerConnection(
+                    thread=2,
+                    article="b1.part@example.com",
+                    file_name="example.part2.rar",
+                    job_name="Example.Release",
+                ),
+                ServerConnection(
+                    thread=3,
+                    article="part2of40.part@example.com",
+                    file_name="example.part1.rar",
+                    job_name="Example.Release",
+                ),
+            ],
+            ssl=False,
+            ssl_info=None,
+            error=None,
+            priority=0,
+            optional=False,
+            speed=3,
+        ),
+        _SERVERS_5_2[1],
+    ]
+    # The API key that SABnzbd 4 sends is not kept.
+    assert "0123456789abcdef0123456789abcdef" not in repr(status)
+
+
+async def test_full_status_warning_instead_of_connections(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd
+) -> None:
+    """SABnzbd 4.0 sends a warning of a server instead of its connections."""
+    data = load_fixture("fullstatus_4_0.json")
+    data["status"]["servers"][1].update(
+        serveractiveconn="Resolving address", servererror=""
+    )
+    sabnzbd.reply("fullstatus", data)
+
+    server = (await client.full_status()).servers[1]
+
+    assert server.active_connections == 0
+    assert server.warning == "Resolving address"
+    assert server.error is None
+
+
+async def test_full_status_dashboard(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd
+) -> None:
+    """The dashboard is requested with an empty skip_dashboard."""
+    data = load_fixture("fullstatus.json")
+    data["status"].update(
+        active_socks5_proxy=None,
+        localipv4="192.168.1.2",
+        publicipv4="203.0.113.7",
+        ipv6=None,
+        dnslookup=True,
+    )
+    sabnzbd.reply("fullstatus", data)
+
+    status = await client.full_status(dashboard=True)
+
+    assert sabnzbd.requests_of("fullstatus")[0].query["skip_dashboard"] == ""
+    assert status.socks5_proxy is None
+    assert status.local_ipv4 == "192.168.1.2"
+    assert status.public_ipv4 == "203.0.113.7"
+    assert status.public_ipv6 is None
+    assert status.dns_lookup is True
+
+
+async def test_full_status_empty_release(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd
+) -> None:
+    """An empty release is no release."""
+    payload = load_fixture("fullstatus.json")
+    payload["status"].update(new_release="", new_rel_url="")
+    sabnzbd.reply("fullstatus", payload)
+
+    status = await client.full_status()
+
+    assert status.new_release is None
+    assert status.new_release_url is None
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"status": load_fixture("fullstatus.json")["status"] | {"new_release": 5}},
+        {"status": {"version": "5.2.0", "new_release": None, "new_rel_url": None}},
+        {"version": "5.2.0"},
+    ],
+    ids=["wrong_type", "missing_field", "no_status"],
+)
+async def test_full_status_unexpected(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, payload: dict[str, Any]
+) -> None:
+    """An unexpected status raises a response error."""
+    sabnzbd.reply("fullstatus", payload)
+
+    with pytest.raises(SabnzbdResponseError):
+        await client.full_status()
+
+
+@pytest.mark.parametrize(("value", "expected"), [(0, False), (1, True), (2, True)])
+async def test_release_check_enabled(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, value: int, expected: bool
+) -> None:
+    """The release check is on for stable and for test releases."""
+    sabnzbd.reply("get_config", {"config": {"misc": {"check_new_rel": value}}})
+
+    assert await client.release_check_enabled() is expected
+
+    request = sabnzbd.requests_of("get_config")[0]
+    assert request.query["section"] == "misc"
+    assert request.query["keyword"] == "check_new_rel"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"config": {"misc": {"check_new_rel": "1"}}},
+        {"config": {"misc": {"check_new_rel": True}}},
+        {"config": {"misc": {}}},
+        {"config": {}},
+    ],
+    ids=["text", "bool", "missing_option", "missing_section"],
+)
+async def test_release_check_enabled_unexpected(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, payload: dict[str, Any]
+) -> None:
+    """An unexpected configuration raises a response error."""
+    sabnzbd.reply("get_config", payload)
+
+    with pytest.raises(SabnzbdResponseError):
+        await client.release_check_enabled()
 
 
 async def test_pause(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:

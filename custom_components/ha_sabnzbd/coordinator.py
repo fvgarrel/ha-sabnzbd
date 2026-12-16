@@ -12,6 +12,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .aiosab import (
+    FullStatus,
     Queue,
     SabnzbdAuthenticationError,
     SabnzbdClient,
@@ -25,6 +26,7 @@ type SabnzbdConfigEntry = ConfigEntry[SabnzbdData]
 
 UPDATE_INTERVAL_QUEUE = timedelta(seconds=30)
 UPDATE_INTERVAL_SERVER_STATS = timedelta(seconds=60)
+UPDATE_INTERVAL_RELEASE = timedelta(hours=1)
 
 
 @dataclass
@@ -33,6 +35,17 @@ class SabnzbdData:
 
     queue: SabnzbdQueueCoordinator
     server_stats: SabnzbdServerStatsCoordinator
+    release: SabnzbdReleaseCoordinator
+
+
+@dataclass(frozen=True, kw_only=True)
+class SabnzbdRelease:
+    """The version of SABnzbd and the newer release it found."""
+
+    status: FullStatus
+    # Whether SABnzbd checks for new releases. Without the check, it never
+    # reports a newer release.
+    check_enabled: bool
 
 
 class SabnzbdCoordinator[DataT](DataUpdateCoordinator[DataT]):
@@ -147,3 +160,30 @@ class SabnzbdServerStatsCoordinator(SabnzbdCoordinator[ServerStats]):
     async def _async_update_data_internal(self) -> ServerStats:
         """Fetch the bytes downloaded from the news servers."""
         return await self.api.server_stats()
+
+
+class SabnzbdReleaseCoordinator(SabnzbdCoordinator[SabnzbdRelease]):
+    """Coordinator to manage the newer release that SABnzbd found."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: SabnzbdConfigEntry,
+        api: SabnzbdClient,
+    ) -> None:
+        """Initialize the SABnzbd release coordinator."""
+        super().__init__(
+            hass,
+            entry,
+            api,
+            name="Release Coordinator",
+            update_interval=UPDATE_INTERVAL_RELEASE,
+        )
+
+    @override
+    async def _async_update_data_internal(self) -> SabnzbdRelease:
+        """Fetch the newer release and whether SABnzbd checks for one."""
+        return SabnzbdRelease(
+            status=await self.api.full_status(),
+            check_enabled=await self.api.release_check_enabled(),
+        )

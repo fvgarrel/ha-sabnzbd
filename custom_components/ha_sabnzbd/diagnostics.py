@@ -15,6 +15,7 @@ async def async_get_config_entry_diagnostics(
     """Return diagnostics for a config entry."""
     queue = entry.runtime_data.queue.data
     server_stats = entry.runtime_data.server_stats.data
+    release = entry.runtime_data.release.data
     # The names of the jobs and the news servers are personal data, so only
     # the state of the downloader, the totals and counts are included.
     return {
@@ -34,6 +35,10 @@ async def async_get_config_entry_diagnostics(
                 "week": server_stats.week,
                 "day": server_stats.day,
                 "servers": len(server_stats.servers),
+            },
+            "release": {
+                "check_enabled": release.check_enabled,
+                "new_release": release.status.new_release,
             },
         },
     }

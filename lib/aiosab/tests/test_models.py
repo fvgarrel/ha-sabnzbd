@@ -1,16 +1,21 @@
 """Tests for the models of the SABnzbd client."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from aiosab import (
     DownloaderStatus,
+    FullStatus,
     JobPriority,
     JobStatus,
+    PostProcessing,
     Queue,
     QueueJob,
     SabnzbdResponseError,
     ServerStats,
+    ServerStatus,
+    StatusWarning,
+    WarningLevel,
 )
 from aiosab.models import parse_model
 from conftest import load_fixture
@@ -27,6 +32,18 @@ def _queue(**changes: Any) -> dict[str, Any]:
     """Return the queue fixture with changed fields."""
     queue: dict[str, Any] = load_fixture("queue.json")["queue"]
     return queue | changes
+
+
+def _status(**changes: Any) -> dict[str, Any]:
+    """Return the fullstatus fixture with changed fields."""
+    status: dict[str, Any] = load_fixture("fullstatus.json")["status"]
+    return status | changes
+
+
+def _server(**changes: Any) -> dict[str, Any]:
+    """Return the first server of the fullstatus fixture with changed fields."""
+    server: dict[str, Any] = _status()["servers"][0]
+    return server | changes
 
 
 @pytest.mark.parametrize(
@@ -73,6 +90,11 @@ def test_pause_remaining(value: str, expected: timedelta | None) -> None:
         ("labels", "DUPLICATE"),
         ("labels", [1]),
         ("time_added", "yesterday"),
+        ("unpackopts", "R"),
+        ("password", 5),
+        ("avg_age", "2w"),
+        ("avg_age", 12),
+        ("mbmissing", None),
     ],
 )
 def test_invalid_job(field: str, value: Any) -> None:
@@ -170,3 +192,163 @@ def test_to_dict() -> None:
     assert data["speed_limit_percentage"] == 50
     assert data["pending_jobs"] == 2
     assert data["jobs"] == []
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("0 B", 0),
+        ("0 ", 0),
+        ("1", 1),
+        ("512 B", 512),
+        ("3 K", 3 * 1024),
+        ("6.3 MB", round(6.3 * 1024**2)),
+        ("8.6 M", round(8.6 * 1024**2)),
+        ("10.0 G", 10 * 1024**3),
+        ("123.4 GB", round(123.4 * 1024**3)),
+        ("1.5 TB", round(1.5 * 1024**4)),
+        ("2.0 PB", 2 * 1024**5),
+        ("-1.5 GB", round(-1.5 * 1024**3)),
+    ],
+)
+def test_units(value: str, expected: int) -> None:
+    """Sizes formatted for display by SABnzbd 4 and 5 become bytes."""
+    assert parse_model(Queue, _queue(left_quota=value)).quota_left == expected
+
+
+@pytest.mark.parametrize("value", ["", "1.5 XB", "GB", "1,5 GB", 5, None])
+def test_invalid_units(value: Any) -> None:
+    """Texts that are no formatted size are response errors."""
+    with pytest.raises(SabnzbdResponseError, match="Unexpected response for Queue"):
+        parse_model(Queue, _queue(cache_size=value))
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("0m", timedelta()),
+        ("45m", timedelta(minutes=45)),
+        ("3h", timedelta(hours=3)),
+        ("1128d", timedelta(days=1128)),
+        ("-", None),
+    ],
+)
+def test_average_age(value: str, expected: timedelta | None) -> None:
+    """Ages are whole days, hours or minutes, or "-" if unknown."""
+    assert parse_model(QueueJob, _job(avg_age=value)).average_age == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("0", PostProcessing.NONE),
+        ("1", PostProcessing.REPAIR),
+        ("2", PostProcessing.UNPACK),
+        ("3", PostProcessing.DELETE),
+        ("7", PostProcessing.UNKNOWN),
+    ],
+)
+def test_post_processing(value: str, expected: PostProcessing) -> None:
+    """The post-processing option is a number sent as text."""
+    assert parse_model(QueueJob, _job(unpackopts=value)).post_processing is expected
+
+
+def test_password_not_in_repr() -> None:
+    """The password of a job does not end up in logs."""
+    job = parse_model(QueueJob, _job(password="secret"))
+
+    assert job.password == "secret"
+    assert "secret" not in repr(job)
+
+
+def test_finish_action() -> None:
+    """The action when the queue is done is a text, None without one."""
+    queue = parse_model(Queue, _queue(finishaction="script_notify.py"))
+
+    assert queue.finish_action == "script_notify.py"
+    assert parse_model(Queue, _queue(finishaction="")).finish_action is None
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(True, True), (False, False), (1, True), (0, False)],
+)
+def test_flags(value: Any, expected: bool) -> None:
+    """SABnzbd sends some flags as 1 and 0."""
+    server = parse_model(ServerStatus, _server(serverssl=value, serveroptional=value))
+
+    assert server.ssl is expected
+    assert server.optional is expected
+
+
+@pytest.mark.parametrize("value", [2, "1", None, 1.0])
+def test_invalid_flag(value: Any) -> None:
+    """Other values for a flag are response errors."""
+    with pytest.raises(SabnzbdResponseError, match="ServerStatus"):
+        parse_model(ServerStatus, _server(serverssl=value))
+
+
+def test_server_without_ssl_info() -> None:
+    """An empty text of a server is None."""
+    server = parse_model(
+        ServerStatus, _server(serversslinfo="", serverwarning="Slow", servererror="")
+    )
+
+    assert server.ssl_info is None
+    assert server.warning == "Slow"
+    assert server.error is None
+
+
+def test_warning() -> None:
+    """Warnings have an aware time and a level."""
+    warning = parse_model(
+        StatusWarning,
+        {"type": "ERROR", "text": "Disk full", "time": 0, "origin": "assembler.py90"},
+    )
+
+    assert warning == StatusWarning(
+        level=WarningLevel.ERROR,
+        text="Disk full",
+        time=datetime(1970, 1, 1, tzinfo=UTC),
+        origin="assembler.py90",
+    )
+
+
+def test_unknown_warning_level() -> None:
+    """Levels of newer SABnzbd versions do not break parsing."""
+    warning = parse_model(
+        StatusWarning, {"type": "NOTICE", "text": "", "time": 1, "origin": ""}
+    )
+
+    assert warning.level is WarningLevel.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"loadavg": ""}, "load_average"),
+        ({"logfile": ""}, "log_file"),
+        ({"uptime": "-"}, "uptime"),
+    ],
+)
+def test_status_without_value(changes: dict[str, Any], field: str) -> None:
+    """Empty texts and unknown ages of the status are None."""
+    assert getattr(parse_model(FullStatus, _status(**changes)), field) is None
+
+
+def test_status_without_dashboard() -> None:
+    """Without the dashboard, its fields are None."""
+    status = parse_model(FullStatus, _status())
+
+    assert status.socks5_proxy is None
+    assert status.local_ipv4 is None
+    assert status.public_ipv4 is None
+    assert status.public_ipv6 is None
+    assert status.dns_lookup is None
+
+
+@pytest.mark.parametrize("model", [FullStatus, ServerStatus])
+def test_hooks_leave_invalid_data(model: type[FullStatus | ServerStatus]) -> None:
+    """Data that is no object still raises a response error."""
+    with pytest.raises(SabnzbdResponseError):
+        parse_model(model, {"servers": [None]} if model is FullStatus else [])
