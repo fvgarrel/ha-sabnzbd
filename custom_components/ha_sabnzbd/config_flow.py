@@ -42,8 +42,8 @@ STEP_REAUTH_DATA_SCHEMA = probatio.Schema(
     {probatio.Required(probatio.Secret(CONF_API_KEY)): str}
 )
 
-# Where SSDP announcements of SABnzbd point to; the URL of the server is
-# this suffix less.
+# The path of the description that SSDP announcements of SABnzbd point to,
+# after the URL of its web interface.
 DESCRIPTION_PATH = "/description.xml"
 
 # The fields of the errors the forms show. Errors that are not listed are
@@ -97,15 +97,19 @@ class SabnzbdConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Handle a SABnzbd server announced with SSDP.
 
-        The announcement points to the description of the server, which
-        holds the URL of its web interface. No request is sent before the
-        user confirms the server, except to check a configured server that
-        announces a new port.
+        SABnzbd announces the URL of its web interface followed by the path
+        of its description. No request is sent before the user confirms the
+        server, except to check a configured server that announces a new
+        port.
         """
         upnp = discovery_info.upnp
-        url = upnp.get(ATTR_UPNP_PRESENTATION_URL) or (
-            discovery_info.ssdp_location or ""
-        ).removesuffix(DESCRIPTION_PATH)
+        # The location is the one of the announcement, while the description
+        # may still be the one of an earlier location of the server, until
+        # that location expires.
+        if discovery_info.ssdp_location:
+            url = discovery_info.ssdp_location.removesuffix(DESCRIPTION_PATH)
+        else:
+            url = upnp.get(ATTR_UPNP_PRESENTATION_URL) or ""
         udn: str = upnp.get(ATTR_UPNP_UDN) or ""
         try:
             # SABnzbd serves its web interface at the root as well as at its

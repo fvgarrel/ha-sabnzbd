@@ -90,12 +90,14 @@ INITIALIZE_ERROR_IDS = [
 ]
 
 
-def _ssdp_info(**upnp: Any) -> SsdpServiceInfo:
-    """Return the SSDP discovery info with other UPnP values."""
+def _ssdp_info(
+    location: str | None = SSDP_INFO.ssdp_location, **upnp: Any
+) -> SsdpServiceInfo:
+    """Return the SSDP discovery info with another location or UPnP values."""
     return SsdpServiceInfo(
         ssdp_usn=SSDP_INFO.ssdp_usn,
         ssdp_st=SSDP_INFO.ssdp_st,
-        ssdp_location=SSDP_INFO.ssdp_location,
+        ssdp_location=location,
         upnp={**SSDP_INFO.upnp, **upnp},
     )
 
@@ -582,21 +584,30 @@ async def test_ssdp_discovery(
     [
         (
             _ssdp_info(
-                **{ATTR_UPNP_PRESENTATION_URL: "https://192.0.2.5:9090/sabnzbd"}
+                location="https://192.0.2.5:9090/sabnzbd/description.xml",
+                **{ATTR_UPNP_PRESENTATION_URL: "https://192.0.2.5:9090/sabnzbd"},
             ),
             "https://192.0.2.5:9090/",
         ),
-        (_ssdp_info(**{ATTR_UPNP_PRESENTATION_URL: None}), SERVER_URL),
+        (
+            _ssdp_info(
+                location="http://sabnzbd.example.com:9090/description.xml",
+                **{ATTR_UPNP_PRESENTATION_URL: "http://sabnzbd.example.com:8080"},
+            ),
+            "http://sabnzbd.example.com:9090/",
+        ),
+        (_ssdp_info(location=None), SERVER_URL),
     ],
-    ids=["url_base", "location"],
+    ids=["url_base", "earlier_description", "presentation_url"],
 )
 async def test_ssdp_discovery_url(
     hass: HomeAssistant, discovery_info: SsdpServiceInfo, url: str
 ) -> None:
-    """Test the URL of the server comes from its description or announcement.
+    """Test the URL of the server comes from its announcement.
 
     SABnzbd also serves its web interface at the root, which works whatever
-    its url_base is.
+    its url_base is. Home Assistant may describe a server that moved with
+    the description of its earlier location, until that expires.
     """
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_SSDP}, data=discovery_info
@@ -623,7 +634,7 @@ async def test_ssdp_discovery_default_name(hass: HomeAssistant) -> None:
     "discovery_info",
     [
         _ssdp_info(**{ATTR_UPNP_UDN: None}),
-        _ssdp_info(**{ATTR_UPNP_PRESENTATION_URL: "ftp://192.0.2.5"}),
+        _ssdp_info(location="ftp://192.0.2.5/description.xml"),
         SsdpServiceInfo(
             ssdp_usn=SSDP_INFO.ssdp_usn,
             ssdp_st=SSDP_INFO.ssdp_st,
