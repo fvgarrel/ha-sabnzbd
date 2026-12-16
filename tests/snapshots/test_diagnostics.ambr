@@ -1,0 +1,39 @@
+# serializer version: 1
+# name: test_config_entry_diagnostics
+  dict({
+    'data': dict({
+      'queue': dict({
+        'complete_disk_free': 3358535576453,
+        'complete_disk_size': 7997680076718,
+        'download_disk_free': 477761424589,
+        'download_disk_size': 500105991946,
+        'matched_jobs': 3,
+        'pause_remaining': None,
+        'paused': False,
+        'paused_all': False,
+        'pending_jobs': 2,
+        'size': 6803286917,
+        'size_left': 3213413581,
+        'speed': 9061366,
+        'speed_limit': 26214400,
+        'speed_limit_percentage': 50,
+        'status': 'Downloading',
+        'time_left': 346.0,
+        'version': '5.2.0',
+        'warnings': 2,
+      }),
+      'server_stats': dict({
+        'day': 10093173145,
+        'month': 41661181952,
+        'servers': 2,
+        'total': 1759218604442,
+        'week': 10093173145,
+      }),
+    }),
+    'entry': dict({
+      'https': False,
+      'verify_ssl': True,
+    }),
+    'sabnzbd_version': '5.2.0',
+  })
+# ---

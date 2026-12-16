@@ -1,0 +1,101 @@
+# serializer version: 1
+# name: test_button_platform[button.sabnzbd_sabnzbd_example_com_8080_pause-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('ha_sabnzbd', '01KCKWS9RD5N1J8Y6FJ0R0PA5T')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.sabnzbd_sabnzbd_example_com_8080_pause',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Pause',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Pause',
+    'platform': 'ha_sabnzbd',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'pause',
+    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_pause',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_button_platform[button.sabnzbd_sabnzbd_example_com_8080_pause-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'SABnzbd @ sabnzbd.example.com:8080 Pause',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.sabnzbd_sabnzbd_example_com_8080_pause',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_button_platform[button.sabnzbd_sabnzbd_example_com_8080_resume-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('ha_sabnzbd', '01KCKWS9RD5N1J8Y6FJ0R0PA5T')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.sabnzbd_sabnzbd_example_com_8080_resume',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Resume',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Resume',
+    'platform': 'ha_sabnzbd',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'resume',
+    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_resume',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_button_platform[button.sabnzbd_sabnzbd_example_com_8080_resume-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'SABnzbd @ sabnzbd.example.com:8080 Resume',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.sabnzbd_sabnzbd_example_com_8080_resume',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---

@@ -1,0 +1,142 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Service is already configured",
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "Re-configuration was successful"
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to SABnzbd. Check the host or URL, and disable Verify SSL certificate if SABnzbd uses a self-signed certificate.",
+      "forbidden": "SABnzbd denied access. Check its External internet access setting and, if you connect with a host name, its host_whitelist setting.",
+      "invalid_api_key": "Invalid API key",
+      "nzb_key": "This is the NZB key, which only allows adding NZB files. Enter the API key.",
+      "unknown": "Unexpected error",
+      "unsupported_version": "SABnzbd 4.0 or newer is required."
+    },
+    "step": {
+      "reauth_confirm": {
+        "data": {
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "API key of SABnzbd, found in its web interface under Config > General > Security."
+        },
+        "description": "SABnzbd at {url} rejected the API key. Enter the current API key.",
+        "title": "Re-authenticate SABnzbd server"
+      },
+      "reconfigure": {
+        "data": {
+          "api_key": "API key",
+          "url": "Host or URL",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "api_key": "API key of SABnzbd, found in its web interface under Config > General > Security.",
+          "url": "Host name or IP address with port, such as nas.local:8080, or the URL of the web interface of SABnzbd. Without http:// or https://, HTTPS is tried first and then HTTP.",
+          "verify_ssl": "Verify the SSL certificate of SABnzbd. Disable this option if SABnzbd uses a self-signed certificate."
+        },
+        "title": "Reconfigure SABnzbd server"
+      },
+      "user": {
+        "data": {
+          "api_key": "API key",
+          "url": "Host or URL",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "api_key": "API key of SABnzbd, found in its web interface under Config > General > Security.",
+          "url": "Host name or IP address with port, such as nas.local:8080, or the URL of the web interface of SABnzbd. Without http:// or https://, HTTPS is tried first and then HTTP.",
+          "verify_ssl": "Verify the SSL certificate of SABnzbd. Disable this option if SABnzbd uses a self-signed certificate."
+        },
+        "title": "Add SABnzbd server"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "warnings": {
+        "name": "Warnings"
+      }
+    },
+    "button": {
+      "pause": {
+        "name": "Pause"
+      },
+      "resume": {
+        "name": "Resume"
+      }
+    },
+    "number": {
+      "speed_limit": {
+        "name": "Speed limit"
+      }
+    },
+    "sensor": {
+      "daily_total": {
+        "name": "Daily total"
+      },
+      "free_disk_space": {
+        "name": "Free disk space"
+      },
+      "left": {
+        "name": "Left to download"
+      },
+      "monthly_total": {
+        "name": "Monthly total"
+      },
+      "overall_total": {
+        "name": "Overall total"
+      },
+      "queue": {
+        "name": "Queue"
+      },
+      "queue_count": {
+        "name": "Queue count",
+        "unit_of_measurement": "jobs"
+      },
+      "speed": {
+        "name": "Speed"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "downloading": "Downloading",
+          "idle": "Idle",
+          "paused": "Paused"
+        }
+      },
+      "total_disk_space": {
+        "name": "Total disk space"
+      },
+      "weekly_total": {
+        "name": "Weekly total"
+      }
+    }
+  },
+  "exceptions": {
+    "api_error": {
+      "message": "SABnzbd refused the request: {error}"
+    },
+    "cannot_connect": {
+      "message": "Cannot connect to SABnzbd."
+    },
+    "forbidden": {
+      "message": "SABnzbd denied access. Check its External internet access setting and, if you connect with a host name, its host_whitelist setting."
+    },
+    "forbidden_reason": {
+      "message": "SABnzbd denied access: {reason}"
+    },
+    "invalid_api_key": {
+      "message": "SABnzbd rejected the API key."
+    },
+    "nzb_key": {
+      "message": "The key is the NZB key of SABnzbd, which only allows adding NZB files. The API key is needed."
+    },
+    "unknown": {
+      "message": "Unexpected response from SABnzbd."
+    },
+    "unsupported_version": {
+      "message": "SABnzbd 4.0 or newer is required."
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "entity": {
+    "button": {
+      "pause": {
+        "default": "mdi:pause"
+      },
+      "resume": {
+        "default": "mdi:play"
+      }
+    },
+    "number": {
+      "speed_limit": {
+        "default": "mdi:speedometer"
+      }
+    },
+    "sensor": {
+      "daily_total": {
+        "default": "mdi:download"
+      },
+      "free_disk_space": {
+        "default": "mdi:harddisk"
+      },
+      "left": {
+        "default": "mdi:download-outline"
+      },
+      "monthly_total": {
+        "default": "mdi:download"
+      },
+      "overall_total": {
+        "default": "mdi:download"
+      },
+      "queue": {
+        "default": "mdi:tray-full"
+      },
+      "queue_count": {
+        "default": "mdi:format-list-numbered"
+      },
+      "speed": {
+        "default": "mdi:speedometer"
+      },
+      "status": {
+        "default": "mdi:download",
+        "state": {
+          "downloading": "mdi:download",
+          "idle": "mdi:sleep",
+          "paused": "mdi:pause-circle-outline"
+        }
+      },
+      "total_disk_space": {
+        "default": "mdi:harddisk"
+      },
+      "weekly_total": {
+        "default": "mdi:download"
+      }
+    }
+  }
+}

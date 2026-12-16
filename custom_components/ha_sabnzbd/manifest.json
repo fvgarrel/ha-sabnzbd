@@ -1,0 +1,23 @@
+{
+  "domain": "ha_sabnzbd",
+  "name": "SABnzbd",
+  "categories": [
+    "computers_network.nas_servers"
+  ],
+  "codeowners": [
+    "@fvgarrel"
+  ],
+  "config_flow": true,
+  "connectivity": [
+    "network"
+  ],
+  "documentation": "https://github.com/fvgarrel/ha-sabnzbd",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/fvgarrel/ha-sabnzbd/issues",
+  "quality_scale": "platinum",
+  "requirements": [
+    "mashumaro>=3.17.0"
+  ],
+  "version": "0.0.0"
+}

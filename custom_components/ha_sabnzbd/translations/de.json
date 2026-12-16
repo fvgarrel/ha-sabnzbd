@@ -1,0 +1,142 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Dienst ist bereits konfiguriert",
+      "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
+      "reconfigure_successful": "Die Neukonfiguration war erfolgreich"
+    },
+    "error": {
+      "cannot_connect": "Keine Verbindung zu SABnzbd möglich. Prüfe Host oder URL und deaktiviere „SSL-Zertifikat überprüfen“, wenn SABnzbd ein selbstsigniertes Zertifikat nutzt.",
+      "forbidden": "SABnzbd hat den Zugriff verweigert. Prüfe in SABnzbd die Einstellung „Externer Internetzugriff“ und, wenn du dich mit einem Hostnamen verbindest, die Einstellung host_whitelist.",
+      "invalid_api_key": "Ungültiger API-Schlüssel",
+      "nzb_key": "Das ist der NZB-Schlüssel, der nur das Hinzufügen von NZB-Dateien erlaubt. Gib den API-Schlüssel ein.",
+      "unknown": "Unerwarteter Fehler",
+      "unsupported_version": "SABnzbd 4.0 oder neuer wird benötigt."
+    },
+    "step": {
+      "reauth_confirm": {
+        "data": {
+          "api_key": "API-Schlüssel"
+        },
+        "data_description": {
+          "api_key": "API-Schlüssel von SABnzbd, zu finden in der Weboberfläche unter Einstellungen > Allgemein > Sicherheit."
+        },
+        "description": "SABnzbd unter {url} hat den API-Schlüssel abgelehnt. Gib den aktuellen API-Schlüssel ein.",
+        "title": "SABnzbd-Server erneut authentifizieren"
+      },
+      "reconfigure": {
+        "data": {
+          "api_key": "API-Schlüssel",
+          "url": "Host oder URL",
+          "verify_ssl": "SSL-Zertifikat überprüfen"
+        },
+        "data_description": {
+          "api_key": "API-Schlüssel von SABnzbd, zu finden in der Weboberfläche unter Einstellungen > Allgemein > Sicherheit.",
+          "url": "Hostname oder IP-Adresse mit Port, zum Beispiel nas.local:8080, oder die URL der Weboberfläche von SABnzbd. Ohne http:// oder https:// wird zuerst HTTPS und dann HTTP versucht.",
+          "verify_ssl": "Das SSL-Zertifikat von SABnzbd überprüfen. Deaktiviere diese Option, wenn SABnzbd ein selbstsigniertes Zertifikat nutzt."
+        },
+        "title": "SABnzbd-Server neu konfigurieren"
+      },
+      "user": {
+        "data": {
+          "api_key": "API-Schlüssel",
+          "url": "Host oder URL",
+          "verify_ssl": "SSL-Zertifikat überprüfen"
+        },
+        "data_description": {
+          "api_key": "API-Schlüssel von SABnzbd, zu finden in der Weboberfläche unter Einstellungen > Allgemein > Sicherheit.",
+          "url": "Hostname oder IP-Adresse mit Port, zum Beispiel nas.local:8080, oder die URL der Weboberfläche von SABnzbd. Ohne http:// oder https:// wird zuerst HTTPS und dann HTTP versucht.",
+          "verify_ssl": "Das SSL-Zertifikat von SABnzbd überprüfen. Deaktiviere diese Option, wenn SABnzbd ein selbstsigniertes Zertifikat nutzt."
+        },
+        "title": "SABnzbd-Server hinzufügen"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "warnings": {
+        "name": "Warnungen"
+      }
+    },
+    "button": {
+      "pause": {
+        "name": "Pausieren"
+      },
+      "resume": {
+        "name": "Fortsetzen"
+      }
+    },
+    "number": {
+      "speed_limit": {
+        "name": "Geschwindigkeitsbegrenzung"
+      }
+    },
+    "sensor": {
+      "daily_total": {
+        "name": "Heute heruntergeladen"
+      },
+      "free_disk_space": {
+        "name": "Freier Speicherplatz"
+      },
+      "left": {
+        "name": "Noch herunterzuladen"
+      },
+      "monthly_total": {
+        "name": "Diesen Monat heruntergeladen"
+      },
+      "overall_total": {
+        "name": "Insgesamt heruntergeladen"
+      },
+      "queue": {
+        "name": "Warteschlange"
+      },
+      "queue_count": {
+        "name": "Aufträge in der Warteschlange",
+        "unit_of_measurement": "Aufträge"
+      },
+      "speed": {
+        "name": "Geschwindigkeit"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "downloading": "Lädt herunter",
+          "idle": "Untätig",
+          "paused": "Pausiert"
+        }
+      },
+      "total_disk_space": {
+        "name": "Gesamter Speicherplatz"
+      },
+      "weekly_total": {
+        "name": "Diese Woche heruntergeladen"
+      }
+    }
+  },
+  "exceptions": {
+    "api_error": {
+      "message": "SABnzbd hat die Anfrage abgelehnt: {error}"
+    },
+    "cannot_connect": {
+      "message": "Keine Verbindung zu SABnzbd möglich."
+    },
+    "forbidden": {
+      "message": "SABnzbd hat den Zugriff verweigert. Prüfe in SABnzbd die Einstellung „Externer Internetzugriff“ und, wenn du dich mit einem Hostnamen verbindest, die Einstellung host_whitelist."
+    },
+    "forbidden_reason": {
+      "message": "SABnzbd hat den Zugriff verweigert: {reason}"
+    },
+    "invalid_api_key": {
+      "message": "SABnzbd hat den API-Schlüssel abgelehnt."
+    },
+    "nzb_key": {
+      "message": "Der Schlüssel ist der NZB-Schlüssel von SABnzbd, der nur das Hinzufügen von NZB-Dateien erlaubt. Der API-Schlüssel wird benötigt."
+    },
+    "unknown": {
+      "message": "Unerwartete Antwort von SABnzbd."
+    },
+    "unsupported_version": {
+      "message": "SABnzbd 4.0 oder neuer wird benötigt."
+    }
+  }
+}
