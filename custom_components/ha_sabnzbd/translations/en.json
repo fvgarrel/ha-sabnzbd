@@ -128,6 +128,11 @@
       "weekly_total": {
         "name": "Weekly total"
       }
+    },
+    "update": {
+      "update": {
+        "name": "Software"
+      }
     }
   },
   "exceptions": {

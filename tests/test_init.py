@@ -68,6 +68,8 @@ async def test_load_unload_config_entry(
     assert mock_config_entry.state is ConfigEntryState.LOADED
     mock_sabnzbd.queue.assert_called_once_with(limit=1)
     mock_sabnzbd.server_stats.assert_called_once_with()
+    mock_sabnzbd.full_status.assert_called_once_with()
+    mock_sabnzbd.release_check_enabled.assert_called_once_with()
 
     await hass.config_entries.async_unload(mock_config_entry.entry_id)
     await hass.async_block_till_done()
@@ -205,7 +207,9 @@ async def test_setup_invalid_url(
     assert mock_config_entry.error_reason_translation_key == "cannot_connect"
 
 
-@pytest.mark.parametrize("method", ["queue", "server_stats"])
+@pytest.mark.parametrize(
+    "method", ["queue", "server_stats", "full_status", "release_check_enabled"]
+)
 @pytest.mark.parametrize(
     ("side_effect", "expected_state", "expected_error_key"), SETUP_ERRORS
 )

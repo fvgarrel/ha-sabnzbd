@@ -22,6 +22,10 @@
         'version': '5.2.0',
         'warnings': 2,
       }),
+      'release': dict({
+        'check_enabled': True,
+        'new_release': '5.3.0',
+      }),
       'server_stats': dict({
         'day': 10093173145,
         'month': 41661181952,
