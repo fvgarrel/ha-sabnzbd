@@ -4,9 +4,12 @@ from typing import Any
 
 import aiohttp
 from aiosab import (
+    AccessDenial,
     SabnzbdApiError,
     SabnzbdAuthenticationError,
+    SabnzbdCertificateError,
     SabnzbdClient,
+    SabnzbdConfigLockedError,
     SabnzbdConnectionError,
     SabnzbdError,
     SabnzbdForbiddenError,
@@ -84,17 +87,34 @@ async def test_status_without_error(
 
 async def test_api_error(sabnzbd: MockSabnzbd, session: aiohttp.ClientSession) -> None:
     """An error message of SABnzbd raises SabnzbdApiError with the message."""
+    sabnzbd.reply("pause", {"status": False, "error": "Missing argument"})
+
+    with pytest.raises(SabnzbdApiError, match="Missing argument") as err:
+        await _transport(sabnzbd, session).call("pause")
+
+    assert err.value.detail == "Missing argument"
+    assert err.value.status == 200
+    assert not isinstance(err.value, SabnzbdConfigLockedError)
+
+
+async def test_config_locked(
+    sabnzbd: MockSabnzbd, session: aiohttp.ClientSession
+) -> None:
+    """A change of the locked configuration raises SabnzbdConfigLockedError.
+
+    SABnzbd answers it with HTTP 200, also for the API.
+    """
     sabnzbd.reply(
         "config/speedlimit", {"status": False, "error": "Configuration locked"}
     )
 
-    with pytest.raises(SabnzbdApiError, match="Configuration locked") as err:
+    with pytest.raises(SabnzbdConfigLockedError, match="Configuration locked") as err:
         await _transport(sabnzbd, session).call(
             "config", {"name": "speedlimit", "value": 50}
         )
 
     assert err.value.detail == "Configuration locked"
-    assert err.value.status == 200
+    assert isinstance(err.value, SabnzbdApiError)
 
 
 async def test_unknown_mode(
@@ -135,23 +155,34 @@ async def test_wrong_api_key_without_api_warnings(
 
 
 @pytest.mark.parametrize(
-    ("body", "detail"),
+    ("body", "detail", "reason"),
     [
         (
             "External internet access denied - https://sabnzbd.org/access-denied",
             "External internet access denied - https://sabnzbd.org/access-denied",
+            AccessDenial.EXTERNAL_ACCESS,
+        ),
+        # SABnzbd 5.2 adds an explanation in its own language.
+        (
+            "External internet access denied - https://sabnzbd.org/access-denied"
+            " - X-Forwarded-For von 10.0.0.1 ist nicht in xff_trusted_hosts",
+            "External internet access denied - https://sabnzbd.org/access-denied"
+            " - X-Forwarded-For von 10.0.0.1 ist nicht in xff_trusted_hosts",
+            AccessDenial.EXTERNAL_ACCESS,
         ),
         (
             "Access denied - Hostname verification failed: https://sabnzbd.org/hostname-check",
             "Access denied - Hostname verification failed: https://sabnzbd.org/hostname-check",
+            AccessDenial.HOSTNAME,
         ),
         (
             "Access denied - Configuration locked",
             "Access denied - Configuration locked",
+            AccessDenial.UNKNOWN,
         ),
         # Error pages of a reverse proxy are no reason sent by SABnzbd.
-        ("<html>\n<body>403 Forbidden</body>\n</html>", None),
-        ("x" * 201, None),
+        ("<html>\n<body>403 Forbidden</body>\n</html>", None, AccessDenial.UNKNOWN),
+        ("x" * 201, None, AccessDenial.UNKNOWN),
     ],
 )
 async def test_forbidden(
@@ -159,6 +190,7 @@ async def test_forbidden(
     session: aiohttp.ClientSession,
     body: str,
     detail: str | None,
+    reason: AccessDenial,
 ) -> None:
     """Other reasons for an HTTP 403 raise SabnzbdForbiddenError."""
     sabnzbd.reply("queue", status=403, body=body, content_type="text/plain")
@@ -167,18 +199,21 @@ async def test_forbidden(
         await _transport(sabnzbd, session).call("queue")
 
     assert err.value.detail == detail
+    assert err.value.reason is reason
 
 
 async def test_unauthorized(
     sabnzbd: MockSabnzbd, session: aiohttp.ClientSession
 ) -> None:
-    """HTTP 401, for example of a reverse proxy, is an authentication error."""
+    """HTTP 401 of a reverse proxy is a denial, which a new API key cannot fix."""
     sabnzbd.reply("queue", status=401, body="Unauthorized", content_type="text/plain")
 
-    with pytest.raises(SabnzbdAuthenticationError) as err:
+    with pytest.raises(SabnzbdForbiddenError, match="HTTP authentication") as err:
         await _transport(sabnzbd, session).call("queue")
 
     assert err.value.status == 401
+    assert err.value.reason is AccessDenial.UNKNOWN
+    assert not isinstance(err.value, SabnzbdAuthenticationError)
 
 
 @pytest.mark.parametrize("status", [404, 500, 502])
@@ -236,6 +271,17 @@ async def test_timeout(sabnzbd: MockSabnzbd, session: aiohttp.ClientSession) -> 
         await _transport(sabnzbd, session, timeout=0.05).call("queue")
 
     assert isinstance(err.value, SabnzbdConnectionError)
+
+
+async def test_certificate_error(
+    sabnzbd_https: MockSabnzbd, session: aiohttp.ClientSession
+) -> None:
+    """A certificate that cannot be verified raises SabnzbdCertificateError."""
+    with pytest.raises(SabnzbdCertificateError) as err:
+        await _transport(sabnzbd_https, session).call("version", authenticate=False)
+
+    assert isinstance(err.value, SabnzbdConnectionError)
+    assert API_KEY not in str(err.value)
 
 
 async def test_connection_error(session: aiohttp.ClientSession) -> None:

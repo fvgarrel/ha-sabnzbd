@@ -95,14 +95,22 @@ def _pause_remaining(value: object) -> timedelta | None:
 
 
 def _optional_name(value: object) -> str | None:
-    """Return a name, or None for the "None" SABnzbd sends without one."""
+    """Return a name, or None for the default or no name.
+
+    SABnzbd sends "*" for the default category and "None" without a
+    category or script.
+    """
     name = _strict_str(value)
-    return None if name in ("", "None") else name
+    return None if name in ("", "None", "*") else name
 
 
-def _timestamp(value: object) -> datetime:
-    """Return a Unix timestamp as an aware datetime in UTC."""
-    return datetime.fromtimestamp(_number(value), UTC)
+def _timestamp(value: object) -> datetime | None:
+    """Return a Unix timestamp as an aware datetime in UTC.
+
+    SABnzbd sends 0 for jobs added before it recorded the time.
+    """
+    timestamp = _number(value)
+    return datetime.fromtimestamp(timestamp, UTC) if timestamp > 0 else None
 
 
 class SabnzbdModel(DataClassDictMixin):
@@ -222,6 +230,7 @@ class QueueJob(SabnzbdModel):
     name: str = field(metadata=field_options(alias="filename"))
     status: JobStatus
     priority: JobPriority
+    # None for the default category.
     category: str | None = field(
         metadata=field_options(alias="cat", deserialize=_optional_name)
     )
@@ -238,7 +247,7 @@ class QueueJob(SabnzbdModel):
     time_left: timedelta = field(
         metadata=field_options(alias="timeleft", deserialize=_duration)
     )
-    # Sent since SABnzbd 4.5.3.
+    # Sent since SABnzbd 4.5.3; None for jobs added before the update.
     time_added: datetime | None = field(
         default=None, metadata=field_options(deserialize=_timestamp)
     )

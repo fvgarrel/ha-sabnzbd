@@ -10,10 +10,19 @@ from typing import Any
 import aiohttp
 from yarl import URL
 
-from .const import DETAIL_API_KEY_INCORRECT, DETAIL_API_KEY_REQUIRED
+from .const import (
+    DETAIL_API_KEY_INCORRECT,
+    DETAIL_API_KEY_REQUIRED,
+    DETAIL_EXTERNAL_ACCESS_DENIED,
+    DETAIL_HOSTNAME_DENIED,
+    ERROR_CONFIG_LOCKED,
+)
 from .exceptions import (
+    AccessDenial,
     SabnzbdApiError,
     SabnzbdAuthenticationError,
+    SabnzbdCertificateError,
+    SabnzbdConfigLockedError,
     SabnzbdConnectionError,
     SabnzbdError,
     SabnzbdForbiddenError,
@@ -103,6 +112,11 @@ class Transport:
         except TimeoutError as err:
             msg = f"Timeout after {self._timeout} s while calling {self.base_url}"
             raise SabnzbdTimeoutError(msg) from err
+        except aiohttp.ClientConnectorCertificateError as err:
+            msg = self._redact(
+                f"The certificate of {self.base_url} could not be verified: {err}"
+            )
+            raise SabnzbdCertificateError(msg) from err
         except (aiohttp.ClientError, socket.gaierror) as err:
             msg = self._redact(f"Error while calling {self.base_url}: {err}")
             raise SabnzbdConnectionError(msg) from err
@@ -113,6 +127,10 @@ class Transport:
         if isinstance(data, dict) and data.get("status") is False and "error" in data:
             error = self._redact(str(data["error"]))
             msg = f"SABnzbd refused the call of mode {mode}: {error}"
+            if error == ERROR_CONFIG_LOCKED:
+                raise SabnzbdConfigLockedError(
+                    msg, status=response.status, detail=error
+                )
             raise SabnzbdApiError(msg, status=response.status, detail=error)
         return data
 
@@ -144,8 +162,11 @@ class Transport:
             )
             return SabnzbdResponseError(msg, status=status)
         if status == 401:
-            return SabnzbdAuthenticationError(
-                f"Authentication failed for {self.base_url}", status=status
+            # SABnzbd itself does not ask for HTTP authentication on its API,
+            # so a reverse proxy in front of it does.
+            return SabnzbdForbiddenError(
+                f"{self.base_url} requires HTTP authentication, which is not supported",
+                status=status,
             )
         if status != 403:
             return SabnzbdResponseError(
@@ -161,8 +182,17 @@ class Transport:
             return SabnzbdAuthenticationError(
                 f"SABnzbd rejected the API key: {detail}", status=status, detail=detail
             )
+        if detail.startswith(DETAIL_EXTERNAL_ACCESS_DENIED):
+            reason = AccessDenial.EXTERNAL_ACCESS
+        elif detail.startswith(DETAIL_HOSTNAME_DENIED):
+            reason = AccessDenial.HOSTNAME
+        else:
+            reason = AccessDenial.UNKNOWN
         return SabnzbdForbiddenError(
-            f"SABnzbd denied access: {detail}", status=status, detail=detail
+            f"SABnzbd denied access: {detail}",
+            status=status,
+            detail=detail,
+            reason=reason,
         )
 
     def _redact(self, text: str) -> str:

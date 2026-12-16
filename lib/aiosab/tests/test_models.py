@@ -108,11 +108,17 @@ def test_numbers_as_numbers() -> None:
 
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [("software", "software"), ("None", None), ("", None), ("*", "*")],
+    [("software", "software"), ("*", None), ("None", None), ("", None)],
 )
 def test_category(value: str, expected: str | None) -> None:
-    """SABnzbd writes "None" for a job without category."""
+    """SABnzbd writes "*" for the default category."""
     assert parse_model(QueueJob, _job(cat=value)).category == expected
+
+
+@pytest.mark.parametrize("value", [0, "0", -1])
+def test_time_added_unknown(value: object) -> None:
+    """SABnzbd sends 0 for jobs added before it recorded the time."""
+    assert parse_model(QueueJob, _job(time_added=value)).time_added is None
 
 
 def test_unknown_values() -> None:

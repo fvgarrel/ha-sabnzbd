@@ -3,8 +3,11 @@
 from .client import SabnzbdClient, parse_version, server_url_of
 from .const import MIN_VERSION
 from .exceptions import (
+    AccessDenial,
     SabnzbdApiError,
     SabnzbdAuthenticationError,
+    SabnzbdCertificateError,
+    SabnzbdConfigLockedError,
     SabnzbdConnectionError,
     SabnzbdError,
     SabnzbdForbiddenError,
@@ -26,6 +29,7 @@ from .models import (
 
 __all__ = [
     "MIN_VERSION",
+    "AccessDenial",
     "DownloaderStatus",
     "JobPriority",
     "JobStatus",
@@ -33,7 +37,9 @@ __all__ = [
     "QueueJob",
     "SabnzbdApiError",
     "SabnzbdAuthenticationError",
+    "SabnzbdCertificateError",
     "SabnzbdClient",
+    "SabnzbdConfigLockedError",
     "SabnzbdConnectionError",
     "SabnzbdError",
     "SabnzbdForbiddenError",

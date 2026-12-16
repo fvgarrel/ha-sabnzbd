@@ -16,6 +16,7 @@ from ._transport import Query, Transport
 from .const import AUTH_API_KEY, AUTH_NZB_KEY, DEFAULT_TIMEOUT, MIN_VERSION
 from .exceptions import (
     SabnzbdAuthenticationError,
+    SabnzbdCertificateError,
     SabnzbdConnectionError,
     SabnzbdForbiddenError,
     SabnzbdNzbKeyError,
@@ -44,6 +45,10 @@ def _api_url(url: str | URL) -> URL:
         raise ValueError(msg) from err
     if base.scheme not in ("http", "https") or not base.host:
         msg = f"Not an absolute http or https URL: {str(url)!r}"
+        raise ValueError(msg)
+    if base.user is not None or base.password is not None:
+        # They would end up in the saved URL and in messages.
+        msg = "URLs with a user name or password are not supported"
         raise ValueError(msg)
     path = base.path.rstrip("/").removesuffix("/api")
     return base.with_path(f"{path}/api").with_query(None).with_fragment(None)
@@ -173,7 +178,7 @@ class SabnzbdClient:
         if numbers is not None and numbers < MIN_VERSION:
             minimum = ".".join(str(number) for number in MIN_VERSION)
             msg = f"SABnzbd {version} is not supported, {minimum} or newer is required"
-            raise SabnzbdUnsupportedVersionError(msg)
+            raise SabnzbdUnsupportedVersionError(msg, version=version)
 
         await self._check_api_key()
 
@@ -214,7 +219,7 @@ class SabnzbdClient:
         try:
             return await self._transport.call(mode, query)
         except SabnzbdForbiddenError as err:
-            if err.detail is not None:
+            if err.status != 403 or err.detail is not None:
                 raise
             # Errors of the check leave the denial as it is.
             with contextlib.suppress(SabnzbdConnectionError, SabnzbdResponseError):
@@ -231,6 +236,10 @@ class SabnzbdClient:
             self._transport.base_url = api_url
             try:
                 return await self.version()
+            except SabnzbdCertificateError:
+                # The server answers with this URL, its certificate is the
+                # problem.
+                raise
             except SabnzbdConnectionError as err:
                 _LOGGER.debug(
                     "Cannot connect to %s, trying the next URL: %s", api_url, err

@@ -5,12 +5,14 @@ from typing import Any
 
 import aiohttp
 from aiosab import (
+    AccessDenial,
     DownloaderStatus,
     JobPriority,
     JobStatus,
     Queue,
     QueueJob,
     SabnzbdAuthenticationError,
+    SabnzbdCertificateError,
     SabnzbdClient,
     SabnzbdConnectionError,
     SabnzbdForbiddenError,
@@ -99,6 +101,8 @@ def test_base_url_host(url: str | URL, expected: str) -> None:
         "nas.local:port",
         "http://[::1",
         "/sabnzbd",
+        "http://user:secret@nas.local:8080",
+        "http://user@nas.local:8080",
     ],
 )
 def test_invalid_url(url: str) -> None:
@@ -175,9 +179,12 @@ async def test_initialize_unsupported_version(
     """SABnzbd older than 4.0 is rejected before the key is checked."""
     sabnzbd.reply("version", {"version": version})
 
-    with pytest.raises(SabnzbdUnsupportedVersionError, match=r"4\.0\.0 or newer"):
+    with pytest.raises(
+        SabnzbdUnsupportedVersionError, match=r"4\.0\.0 or newer"
+    ) as err:
         await client.initialize()
 
+    assert err.value.version == version
     assert client.server_version is None
     assert not sabnzbd.requests_of("auth")
 
@@ -760,12 +767,55 @@ async def test_denied_with_reason_is_not_checked(
     sabnzbd.reply(
         "config/speedlimit",
         status=403,
-        body="Access denied - Configuration locked",
+        body="External internet access denied - https://sabnzbd.org/access-denied",
         content_type="text/plain",
     )
 
     with pytest.raises(SabnzbdForbiddenError) as err:
         await client.set_speed_limit(50)
 
-    assert err.value.detail == "Access denied - Configuration locked"
+    assert err.value.reason is AccessDenial.EXTERNAL_ACCESS
     assert not sabnzbd.requests_of("auth")
+
+
+async def test_proxy_authentication_is_not_checked(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd
+) -> None:
+    """HTTP 401 of a reverse proxy is raised without checking the key."""
+    sabnzbd.reply("queue", status=401, body="Unauthorized", content_type="text/plain")
+
+    with pytest.raises(SabnzbdForbiddenError) as err:
+        await client.queue()
+
+    assert err.value.status == 401
+    assert not sabnzbd.requests_of("auth")
+
+
+async def test_initialize_certificate_error_has_no_fallback(
+    sabnzbd_https: MockSabnzbd, session: aiohttp.ClientSession
+) -> None:
+    """A server with a self-signed certificate is not tried with http.
+
+    It answers with https, so the certificate is the problem.
+    """
+    host = URL(sabnzbd_https.url).host_port_subcomponent
+    client = SabnzbdClient(host, API_KEY, session=session)
+
+    with pytest.raises(SabnzbdCertificateError):
+        await client.initialize()
+
+    assert client.base_url.scheme == "https"
+
+
+async def test_initialize_without_certificate_verification(
+    sabnzbd_https: MockSabnzbd,
+) -> None:
+    """Without verification, a self-signed certificate is accepted."""
+    host = URL(sabnzbd_https.url).host_port_subcomponent
+    async with aiohttp.ClientSession(
+        connector=aiohttp.TCPConnector(ssl=False)
+    ) as session:
+        client = SabnzbdClient(host, API_KEY, session=session)
+        await client.initialize()
+
+    assert client.server_url == URL(sabnzbd_https.url)

@@ -51,10 +51,12 @@ follow redirects, so the key is not sent to another server.
 SABnzbd sends most numbers as text and sizes in MiB or GiB. The models convert them:
 
 - Sizes are `int` bytes, speeds `int` bytes per second.
-- Durations, such as `time_left`, are `timedelta`; `time_added` is an aware `datetime` in UTC.
+- Durations, such as `time_left`, are `timedelta`; `time_added` is an aware `datetime` in UTC, or `None` for
+  jobs that SABnzbd saved without it, before 4.5.3.
 - Statuses and priorities are enums (`DownloaderStatus`, `JobStatus`, `JobPriority`). Values of newer SABnzbd
   versions become `UNKNOWN` instead of breaking the parsing.
-- A job without category or script has `None`, where SABnzbd sends the text `"None"`.
+- A job without category or script has `None`, where SABnzbd sends the text `"None"`, or `"*"` for the
+  default category.
 - Fields that newer versions add are ignored. Missing fields or values of the wrong type raise
   `SabnzbdResponseError`.
 
@@ -71,16 +73,16 @@ All errors derive from `SabnzbdError`, which has the HTTP `status` and the reaso
 
 | Error | Cause |
 | --- | --- |
-| `SabnzbdConnectionError` | The server cannot be reached; `SabnzbdTimeoutError` if it did not answer in time |
+| `SabnzbdConnectionError` | The server cannot be reached; `SabnzbdTimeoutError` if it did not answer in time, `SabnzbdCertificateError` if its certificate is not valid |
 | `SabnzbdAuthenticationError` | Wrong or missing API key; `SabnzbdNzbKeyError` if the NZB key was given |
-| `SabnzbdForbiddenError` | SABnzbd denied access for another reason, for example "External internet access", the hostname check or a locked configuration |
-| `SabnzbdUnsupportedVersionError` | SABnzbd is older than 4.0 |
-| `SabnzbdApiError` | SABnzbd refused the call and said why, for example `Configuration locked` |
+| `SabnzbdForbiddenError` | SABnzbd denied access for another reason; `reason` is an `AccessDenial`: `EXTERNAL_ACCESS` (the option "External internet access"), `HOSTNAME` (the hostname check) or `UNKNOWN`. Also raised with status 401 for a proxy that asks for HTTP authentication |
+| `SabnzbdUnsupportedVersionError` | SABnzbd is older than 4.0; `version` holds its version |
+| `SabnzbdApiError` | SABnzbd refused the call and said why in `detail`; `SabnzbdConfigLockedError` if the option `config_lock` forbids changes |
 | `SabnzbdResponseError` | Any other HTTP error, a redirect or an unexpected response |
 
 SABnzbd only says why it denies a request with HTTP 403 if the option "API warnings" is enabled, which is the
-default. Without it, a wrong API key raises `SabnzbdForbiddenError` instead of `SabnzbdAuthenticationError`.
-`initialize()` always detects a wrong key, since it asks the `auth` mode.
+default. For a denial without a reason, the client asks the `auth` mode whether the key is right, so a wrong
+API key still raises `SabnzbdAuthenticationError`. Otherwise the reason is `UNKNOWN`.
 
 ## Tests
 
