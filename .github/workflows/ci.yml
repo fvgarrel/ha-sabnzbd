@@ -30,6 +30,14 @@ jobs:
       - run: ruff check --output-format=github .
       - run: ruff format --check --diff .
 
+  card:
+    name: Card
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the syntax of the queue card
+        run: node --check custom_components/ha_sabnzbd/frontend/sabnzbd-queue-card.js
+
   mypy:
     name: Mypy
     runs-on: ubuntu-latest
