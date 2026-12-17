@@ -10,6 +10,8 @@ const DOMAIN = "ha_sabnzbd";
 const CARD_TYPE = "sabnzbd-queue-card";
 const POLL_INTERVAL = 5000;
 const DEFAULT_MAX_JOBS = 5;
+// Most jobs that the expanded list loads, so a huge queue stays fast.
+const EXPANDED_MAX_JOBS = 200;
 const MIB = 1024 ** 2;
 const GIB = 1024 ** 3;
 
@@ -36,6 +38,8 @@ const STRINGS = {
     time_left: "{time} left",
     empty: "The queue is empty",
     more: "{count} more in the queue",
+    show_all: "Show all {count}",
+    show_less: "Show less",
     pause: "Pause SABnzbd",
     resume: "Resume SABnzbd",
     not_found: "No SABnzbd found. Add the SABnzbd integration or choose its entry in the card settings.",
@@ -67,6 +71,8 @@ const STRINGS = {
     time_left: "noch {time}",
     empty: "Die Warteschlange ist leer",
     more: "{count} weitere in der Warteschlange",
+    show_all: "Alle {count} anzeigen",
+    show_less: "Weniger anzeigen",
     pause: "SABnzbd pausieren",
     resume: "SABnzbd fortsetzen",
     not_found:
@@ -373,11 +379,38 @@ const STYLE = `
     padding-top: 14px;
   }
   .empty ha-icon { --mdc-icon-size: 20px; }
+  .jobs.expanded {
+    max-height: 420px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: -4px 0 -8px 32px;
+  }
   .more {
     font-size: 12px;
     color: var(--secondary-text-color);
-    padding-left: 32px;
   }
+  .toggle {
+    flex: none;
+    border: none;
+    border-radius: 18px;
+    padding: 8px 12px;
+    margin-right: -12px;
+    background: transparent;
+    color: var(--primary-color);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .toggle:hover { background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
+  .toggle:focus-visible { outline: 2px solid var(--primary-color); }
   .notice {
     font-size: 14px;
     color: var(--secondary-text-color);
@@ -396,6 +429,7 @@ class SabnzbdQueueCard extends HTMLElement {
     this._timer = undefined;
     this._loading = false;
     this._rows = new Map();
+    this._expanded = false;
     this._onVisibility = () => this._schedule();
     this.attachShadow({ mode: "open" });
   }
@@ -523,7 +557,10 @@ class SabnzbdQueueCard extends HTMLElement {
         type: "call_service",
         domain: DOMAIN,
         service: "get_queue",
-        service_data: { config_entry_id: entryId, limit: this._maxJobs },
+        service_data: {
+          config_entry_id: entryId,
+          limit: this._expanded ? EXPANDED_MAX_JOBS : this._maxJobs,
+        },
         return_response: true,
       });
       this._queue = result.response;
@@ -544,6 +581,15 @@ class SabnzbdQueueCard extends HTMLElement {
       return;
     }
     await this._hass.callService("button", "press", {}, { entity_id: entityId });
+    await this._fetch();
+  }
+
+  async _toggleExpanded() {
+    this._expanded = !this._expanded;
+    if (!this._expanded) {
+      this._jobs.scrollTop = 0;
+    }
+    this._render();
     await this._fetch();
   }
 
@@ -584,10 +630,14 @@ class SabnzbdQueueCard extends HTMLElement {
     this._empty = element("div", "empty");
     this._emptyText = element("span");
     this._empty.append(icon("mdi:tray"), this._emptyText);
-    this._more = element("div", "more");
+    this._footer = element("div", "footer");
+    this._more = element("span", "more");
+    this._toggleButton = element("button", "toggle");
+    this._toggleButton.addEventListener("click", () => this._toggleExpanded());
+    this._footer.append(this._more, this._toggleButton);
     this._notice = element("div", "notice");
 
-    this._card.append(header, this._summary, this._jobs, this._empty, this._more, this._notice);
+    this._card.append(header, this._summary, this._jobs, this._empty, this._footer, this._notice);
     this.shadowRoot.append(style, this._card);
   }
 
@@ -654,16 +704,26 @@ class SabnzbdQueueCard extends HTMLElement {
     this._renderJobs(queue.jobs);
     this._empty.hidden = queue.jobs.length > 0;
     this._emptyText.textContent = localize(hass, "empty");
+    // The list folds out once the queue has more jobs than the card shows.
+    const canExpand = queue.total_jobs > this._maxJobs;
+    if (!canExpand) {
+      this._expanded = false;
+    }
     const more = queue.total_jobs - queue.jobs.length;
-    this._more.hidden = more <= 0;
-    this._more.textContent = localize(hass, "more", { count: more });
+    this._jobs.classList.toggle("expanded", this._expanded);
+    this._footer.hidden = !canExpand;
+    this._more.textContent = more > 0 ? localize(hass, "more", { count: more }) : "";
+    this._toggleButton.textContent = this._expanded
+      ? localize(hass, "show_less")
+      : localize(hass, "show_all", { count: queue.total_jobs });
+    this._toggleButton.setAttribute("aria-expanded", String(this._expanded));
   }
 
   _hideQueue() {
     this._action.hidden = true;
     this._summary.hidden = true;
     this._empty.hidden = true;
-    this._more.hidden = true;
+    this._footer.hidden = true;
     this._renderJobs([]);
   }
 
