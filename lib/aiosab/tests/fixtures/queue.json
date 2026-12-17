@@ -14,9 +14,9 @@
     "speedlimit_abs": "26214400",
     "have_warnings": "2",
     "finishaction": null,
-    "quota": "0 B",
-    "have_quota": false,
-    "left_quota": "0 B",
+    "quota": "500.0 GB",
+    "have_quota": true,
+    "left_quota": "123.4 GB",
     "cache_art": "12",
     "cache_size": "6.3 MB",
     "kbpersec": "8848.99",
@@ -48,8 +48,8 @@
         "size": "5.6 GB",
         "sizeleft": "2.3 GB",
         "percentage": "59",
-        "mbmissing": "0.00",
-        "direct_unpack": null,
+        "mbmissing": "1.25",
+        "direct_unpack": "03/10",
         "status": "Downloading",
         "timeleft": "0:04:21",
         "avg_age": "12d",
@@ -58,14 +58,14 @@
       {
         "index": 1,
         "nzo_id": "SABnzbd_nzo_p86tgx",
-        "unpackopts": "3",
+        "unpackopts": "2",
         "priority": "High",
         "script": "None",
         "filename": "Debian.13.Netinstall.amd64",
         "labels": [
           "DUPLICATE"
         ],
-        "password": "",
+        "password": "secret",
         "cat": "*",
         "mbleft": "754.00",
         "mb": "754.00",
@@ -76,13 +76,13 @@
         "direct_unpack": null,
         "status": "Downloading",
         "timeleft": "0:05:46",
-        "avg_age": "12d",
+        "avg_age": "45m",
         "time_added": 1797451200
       },
       {
         "index": 2,
         "nzo_id": "SABnzbd_nzo_x1ebo3",
-        "unpackopts": "3",
+        "unpackopts": "0",
         "priority": "Low",
         "script": "None",
         "filename": "Fedora.43.Workstation.x86_64",
@@ -98,7 +98,7 @@
         "direct_unpack": null,
         "status": "Paused",
         "timeleft": "0:00:00",
-        "avg_age": "3h",
+        "avg_age": "-",
         "time_added": 1797454800
       }
     ]

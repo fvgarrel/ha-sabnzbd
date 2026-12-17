@@ -1,0 +1,116 @@
+{
+  "status": {
+    "uptime": "3d",
+    "color_scheme": "Auto",
+    "confighelpuri": "https://sabnzbd.org/wiki/configuration/5.2/",
+    "pid": 150,
+    "active_lang": "en",
+    "rtl": false,
+    "my_lcldata": "/config",
+    "my_home": "/config",
+    "webdir": "/app/sabnzbd/interfaces/Glitter/templates",
+    "url_base": "",
+    "windows": false,
+    "macos": false,
+    "power_options": false,
+    "pp_pause_event": false,
+    "new_release": "5.3.0",
+    "new_rel_url": "https://github.com/sabnzbd/sabnzbd/releases/tag/5.3.0",
+    "cache_buster": "5.2.0-12237bd1914b0beedf1cbd4a57d46dace3f9e5fd",
+    "version": "5.2.0",
+    "paused": false,
+    "pause_int": "0",
+    "paused_all": false,
+    "diskspace1": "57.11",
+    "diskspace2": "57.11",
+    "diskspace1_norm": "57.1 G",
+    "diskspace2_norm": "57.1 G",
+    "diskspacetotal1": "251.97",
+    "diskspacetotal2": "251.97",
+    "speedlimit": "0",
+    "speedlimit_abs": "0",
+    "have_warnings": "2",
+    "finishaction": null,
+    "quota": "500.0 GB",
+    "have_quota": true,
+    "left_quota": "123.4 GB",
+    "cache_art": "0",
+    "cache_size": "0 B",
+    "logfile": "/config/logs/sabnzbd.log",
+    "weblogfile": null,
+    "loglevel": "1",
+    "folders": [
+      "Old.Download"
+    ],
+    "configfn": "/config/sabnzbd.ini",
+    "warnings": [
+      {
+        "type": "WARNING",
+        "text": "Cannot connect to server backup.example.org [Server name does not resolve]",
+        "time": 1797462000,
+        "origin": "downloader.py536"
+      },
+      {
+        "type": "WARNING",
+        "text": "Server backup.example.org will be ignored for 10 minutes",
+        "time": 1797462000,
+        "origin": "downloader.py538"
+      }
+    ],
+    "delayed_assembler": 0,
+    "loadavg": "0.27 | 0.07 | 0.08 | V=118M R=76M",
+    "pystone": 245000,
+    "downloaddir": "/config/Downloads/incomplete",
+    "downloaddirspeed": 312.5,
+    "completedir": "/config/Downloads/complete",
+    "completedirspeed": 98.3,
+    "internetbandwidth": 11.82,
+    "servers": [
+      {
+        "servername": "news.example.com",
+        "serveractive": true,
+        "serveractiveconn": 2,
+        "servertotalconn": 3,
+        "serverconnections": [
+          {
+            "thrdnum": 1,
+            "art_name": "part1of40.part@example.com",
+            "nzf_name": "example.part1.rar",
+            "nzo_name": "Example.Release"
+          },
+          {
+            "thrdnum": 3,
+            "art_name": "b1.part@example.com",
+            "nzf_name": "example.part2.rar",
+            "nzo_name": "Example.Release"
+          }
+        ],
+        "serverssl": 1,
+        "serversslinfo": "TLSv1.3 (TLS_AES_256_GCM_SHA384)",
+        "serveripaddress": "192.0.2.10",
+        "servercanonname": "news.example.com",
+        "serverwarning": "",
+        "servererror": "",
+        "serverpriority": 0,
+        "serveroptional": 0,
+        "serverbps": "8.6 M"
+      },
+      {
+        "servername": "backup.example.org",
+        "serveractive": false,
+        "serveractiveconn": 0,
+        "servertotalconn": 2,
+        "serverconnections": [],
+        "serverssl": 1,
+        "serversslinfo": "",
+        "serveripaddress": null,
+        "servercanonname": null,
+        "serverwarning": "",
+        "servererror": "Cannot connect to server backup.example.org [Server name does not resolve]",
+        "serverpriority": 1,
+        "serveroptional": 1,
+        "serverbps": "0"
+      }
+    ]
+  }
+}

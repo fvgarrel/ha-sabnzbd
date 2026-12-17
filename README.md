@@ -2,19 +2,20 @@
 
 Custom integration for [SABnzbd](https://sabnzbd.org/), the Usenet downloader, distributed through the Home Assistant
 Marketplace. It shows the state, speed and queue of SABnzbd and the amount downloaded, lets you pause and
-resume downloads and limit their speed, and has an action that returns the jobs in the queue with their
-progress. It needs SABnzbd 4.0 or newer.
+resume downloads and limit their speed, shows when a new release of SABnzbd is out, and has an action that
+returns the jobs in the queue with their progress. It needs SABnzbd 4.0 or newer.
 
 It offers the features of the `sabnzbd` integration that ships with Home Assistant Core, plus the
-[queue action](#action-get-queue), discovery and the Platinum tier of the Integration Quality Scale. It uses its
-own domain, `ha_sabnzbd`, so it works next to the built-in integration and does not replace it.
+[queue action](#action-get-queue), an update entity, discovery and the Platinum tier of the Integration Quality
+Scale. It uses its own domain, `ha_sabnzbd`, so it works next to the built-in integration and does not replace
+it.
 
 Use it, for example, to:
 
 - show the download speed, what is left and the progress of the current download on a dashboard,
 - pause downloads while you stream or game, and resume them at night,
 - limit the speed during working hours,
-- get notified when the queue is empty or SABnzbd shows warnings.
+- get notified when the queue is empty, SABnzbd shows warnings or a new release of SABnzbd is out.
 
 ## Installation
 
@@ -86,6 +87,7 @@ All entities belong to one device per server.
 | Warnings (diagnostic binary sensor) | On while SABnzbd shows warnings or errors in its status window |
 | Pause, Resume (buttons) | Pause or resume the downloader |
 | Speed limit (number) | Speed limit in percent of the maximum line speed; 0 removes the limit |
+| Software (update) | On when SABnzbd found a newer release, with a link to it |
 
 Sizes and speeds are shown in GiB and MiB/s, the binary units that SABnzbd uses. You can change the unit of
 each sensor in its settings.
@@ -213,6 +215,9 @@ The integration polls SABnzbd: the state, speed, queue and disk space every 30 s
 totals every minute. The buttons and the speed limit update the entities right after they are used. The
 queue action always asks SABnzbd, so it returns the current queue.
 
+SABnzbd checks for new releases itself, ten minutes after it starts and then once a day. The update entity
+reads the result every hour, and right away once SABnzbd runs another version.
+
 While SABnzbd cannot be reached, its entities are unavailable, and the log notes when it is reachable again.
 
 ## Supported versions
@@ -233,6 +238,10 @@ rejected during setup, and a configured server that is downgraded raises a repai
   new address through **Reconfigure**. A fixed IP address or a host name avoids this.
 - Several SABnzbd servers on the same host announce the same ID, so only one of them is discovered. Add the
   others by their address.
+- The update entity needs **Check for New Release** in **Config → General** of SABnzbd, which is on by
+  default; without it, the latest version is unknown. With the option set to test releases too, the entity
+  also offers beta and release candidate versions. It cannot install a release, since SABnzbd is updated
+  outside of it, for example with a new container image or the app.
 - The integration does not add NZB files and does not show the history of SABnzbd.
 
 ## Troubleshooting

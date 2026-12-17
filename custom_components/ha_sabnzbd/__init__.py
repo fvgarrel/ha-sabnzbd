@@ -22,6 +22,7 @@ from .coordinator import (
     SabnzbdConfigEntry,
     SabnzbdData,
     SabnzbdQueueCoordinator,
+    SabnzbdReleaseCoordinator,
     SabnzbdServerStatsCoordinator,
 )
 from .helpers import error_translation
@@ -32,6 +33,7 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.NUMBER,
     Platform.SENSOR,
+    Platform.UPDATE,
 ]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -50,13 +52,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: SabnzbdConfigEntry) -> N
 
     queue_coordinator = SabnzbdQueueCoordinator(hass, entry, api)
     server_stats_coordinator = SabnzbdServerStatsCoordinator(hass, entry, api)
+    release_coordinator = SabnzbdReleaseCoordinator(hass, entry, api)
 
     await queue_coordinator.async_config_entry_first_refresh()
     await server_stats_coordinator.async_config_entry_first_refresh()
+    await release_coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = SabnzbdData(
         queue=queue_coordinator,
         server_stats=server_stats_coordinator,
+        release=release_coordinator,
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
