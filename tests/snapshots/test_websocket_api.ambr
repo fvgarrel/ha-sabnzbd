@@ -1,0 +1,59 @@
+# serializer version: 1
+# name: test_subscribe_queue
+  dict({
+    'jobs': list([
+      dict({
+        'added': '2026-12-16T19:00:00+00:00',
+        'category': 'software',
+        'id': 'SABnzbd_nzo_kyt1f0',
+        'labels': list([
+        ]),
+        'name': 'Ubuntu.24.04.Desktop.amd64',
+        'position': 0,
+        'priority': 'normal',
+        'progress': 59,
+        'size': 6012660613,
+        'size_left': 2422787277,
+        'status': 'downloading',
+        'time_left': 261,
+      }),
+      dict({
+        'added': '2026-12-16T20:00:00+00:00',
+        'category': None,
+        'id': 'SABnzbd_nzo_p86tgx',
+        'labels': list([
+          'DUPLICATE',
+        ]),
+        'name': 'Debian.13.Netinstall.amd64',
+        'position': 1,
+        'priority': 'high',
+        'progress': 0,
+        'size': 790626304,
+        'size_left': 790626304,
+        'status': 'downloading',
+        'time_left': 346,
+      }),
+      dict({
+        'added': '2026-12-16T21:00:00+00:00',
+        'category': 'linux',
+        'id': 'SABnzbd_nzo_x1ebo3',
+        'labels': list([
+        ]),
+        'name': 'Fedora.43.Workstation.x86_64',
+        'position': 2,
+        'priority': 'low',
+        'progress': 50,
+        'size': 2148007936,
+        'size_left': 1074003968,
+        'status': 'paused',
+        'time_left': 0,
+      }),
+    ]),
+    'size': 6803286917,
+    'size_left': 3213413581,
+    'speed': 9061366,
+    'status': 'downloading',
+    'time_left': 346,
+    'total_jobs': 3,
+  })
+# ---

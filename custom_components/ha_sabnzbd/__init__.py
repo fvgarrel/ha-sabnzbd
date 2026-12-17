@@ -17,6 +17,7 @@ from .aiosab import (
     SabnzbdError,
     SabnzbdUnsupportedVersionError,
 )
+from .card import async_register_card
 from .const import DOMAIN, ISSUE_UNSUPPORTED_VERSION
 from .coordinator import (
     SabnzbdConfigEntry,
@@ -27,6 +28,7 @@ from .coordinator import (
 )
 from .helpers import error_translation
 from .services import async_setup_services
+from .websocket_api import async_setup_websocket_api
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -40,8 +42,10 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the actions of the SABnzbd integration."""
+    """Set up the actions and the queue card of the SABnzbd integration."""
     async_setup_services(hass)
+    async_setup_websocket_api(hass)
+    await async_register_card(hass)
     return True
 
 

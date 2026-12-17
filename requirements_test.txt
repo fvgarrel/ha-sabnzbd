@@ -1,4 +1,6 @@
 homeassistant==2026.12.2
+# The frontend that Home Assistant 2026.12.2 requires, for the tests of the queue card.
+home-assistant-frontend==20261125.5
 pytest-homeassistant==2026.12.2
 pytest-cov==7.1.0
 ruff==0.17.7
