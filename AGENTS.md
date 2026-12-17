@@ -9,11 +9,11 @@ the SABnzbd API, `aiosab`.
 
 | Path | Content |
 | --- | --- |
-| `custom_components/ha_sabnzbd/` | The integration: config flow (user, SSDP, reauth, reconfigure), coordinators, binary sensor, button, number, sensor and update platforms, the `get_queue` action in `services.py` and `services.yaml`, the queue card in `frontend/` (served and loaded by `card.py`), diagnostics, `manifest.json`, `quality_scale.yaml`, `translations/` (`en.json`, `de.json`), `icons.json` and the brand images in `brand/` |
+| `custom_components/ha_sabnzbd/` | The integration: config flow (user, SSDP, reauth, reconfigure), coordinators, binary sensor, button, number, sensor and update platforms, the `get_queue` action in `services.py` and `services.yaml`, the queue card in `frontend/` (served and loaded by `card.py`, fed by the websocket command in `websocket_api.py`), diagnostics, `manifest.json`, `quality_scale.yaml`, `translations/` (`en.json`, `de.json`), `icons.json` and the brand images in `brand/` |
 | `custom_components/ha_sabnzbd/aiosab/` | Our async client library. It lives inside the integration so the release zip ships it |
 | `lib/aiosab/` | Packaging of the client as a standalone wheel (`pyproject.toml`), its README and its tests |
 | `tests/` | Integration tests with `pytest-homeassistant`, Syrupy snapshots in `snapshots/`, JSON fixtures in `fixtures/` |
-| `.github/workflows/` | `ci.yml` (Ruff, mypy, pylint, pytest), `validate.yml` (hassfest, Marketplace validation), `release.yml` (writes the tag version into the `manifest.json` inside `ha_sabnzbd.zip` and attaches the zip to the release; in the repository, `version` in `manifest.json` stays at the placeholder `0.0.0`) |
+| `.github/workflows/` | `ci.yml` (Ruff, card syntax, mypy, pylint, pytest), `validate.yml` (hassfest, Marketplace validation), `release.yml` (writes the tag version into the `manifest.json` inside `ha_sabnzbd.zip` and attaches the zip to the release; in the repository, `version` in `manifest.json` stays at the placeholder `0.0.0`) |
 | `hacs.json` | Marketplace metadata: minimum Home Assistant version and zip release |
 | `pyproject.toml` | Ruff, pylint and mypy configuration taken from Home Assistant Core, pytest and coverage settings |
 | `requirements_test.txt` | Pinned Home Assistant and tool versions used by CI |
@@ -89,7 +89,9 @@ pytest --cov --cov-append
   `translations/de.json` as well, using the German names of the SABnzbd menus. `tests/test_translations.py`
   checks that both have the same keys and placeholders.
 - The queue card, `frontend/sabnzbd-queue-card.js`, is plain JavaScript without dependencies or a build step. It
-  uses the `ha-card` and `ha-icon` elements and the theme variables of the frontend, and reads the queue with
-  the `get_queue` action. Keep its texts in English and German.
+  uses the `ha-card` and `ha-icon` elements and the theme variables of the frontend. It subscribes to the queue
+  with the websocket command `ha_sabnzbd/queue/subscribe`, not the `get_queue` action, because every action call
+  is recorded as an event and a failed one is logged as an error. Keep its texts in English and German in
+  `STRINGS`, which `tests/test_card.py` reads as JSON. CI checks its syntax with `node --check`.
 - hassfest and the Marketplace validation only run in CI. The Marketplace validation is skipped while
   the repository is private.

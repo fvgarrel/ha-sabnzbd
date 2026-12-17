@@ -226,21 +226,25 @@ type: custom:sabnzbd-queue-card
 config_entry: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
 # Optional: the title, SABnzbd by default.
 title: Downloads
-# Optional: the most jobs shown, 5 by default.
+# Optional: the most jobs shown, from 1 to 50, 5 by default.
 max_jobs: 5
 ```
 
 If the queue has more jobs, a button such as **Show 13 more** folds out the whole queue, up to 200 jobs, in a
 list that scrolls inside the card. **Show less** folds it in again.
 
-While it is visible, the card reads the queue every 5 seconds with the [queue action](#action-get-queue). The
-pause button uses the pause and resume buttons of the integration, so it is hidden if they are disabled.
+While it is visible, the card subscribes to the queue over the websocket API of Home Assistant, which sends it
+every 5 seconds. All open cards of a SABnzbd server share one request. Unlike the
+[queue action](#action-get-queue), this writes no events to the database and no errors to the log while SABnzbd
+is not available. The pause button uses the pause and resume buttons of the integration, so it is hidden if they
+are disabled.
 
 ## Data updates
 
 The integration polls SABnzbd: the state, speed, queue and disk space every 30 seconds, and the downloaded
 totals every minute. The buttons and the speed limit update the entities right after they are used. The
-queue action always asks SABnzbd, so it returns the current queue.
+queue action always asks SABnzbd, so it returns the current queue. While a [queue card](#queue-card) is
+visible, the integration also gets the queue every 5 seconds for it.
 
 SABnzbd checks for new releases itself, ten minutes after it starts and then once a day. The update entity
 reads the result every hour, and right away once SABnzbd runs another version.
