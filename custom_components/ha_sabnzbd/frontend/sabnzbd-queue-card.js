@@ -37,8 +37,7 @@ const STRINGS = {
     progress: "{done} of {total}",
     time_left: "{time} left",
     empty: "The queue is empty",
-    more: "{count} more in the queue",
-    show_all: "Show all {count}",
+    show_more: "Show {count} more",
     show_less: "Show less",
     pause: "Pause SABnzbd",
     resume: "Resume SABnzbd",
@@ -70,8 +69,7 @@ const STRINGS = {
     progress: "{done} von {total}",
     time_left: "noch {time}",
     empty: "Die Warteschlange ist leer",
-    more: "{count} weitere in der Warteschlange",
-    show_all: "Alle {count} anzeigen",
+    show_more: "{count} weitere anzeigen",
     show_less: "Weniger anzeigen",
     pause: "SABnzbd pausieren",
     resume: "SABnzbd fortsetzen",
@@ -387,21 +385,13 @@ const STYLE = `
   }
   .footer {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: -4px 0 -8px 32px;
-  }
-  .more {
-    font-size: 12px;
-    color: var(--secondary-text-color);
+    justify-content: center;
+    margin: -4px 0 -8px;
   }
   .toggle {
-    flex: none;
     border: none;
     border-radius: 18px;
     padding: 8px 12px;
-    margin-right: -12px;
     background: transparent;
     color: var(--primary-color);
     font-family: inherit;
@@ -631,10 +621,9 @@ class SabnzbdQueueCard extends HTMLElement {
     this._emptyText = element("span");
     this._empty.append(icon("mdi:tray"), this._emptyText);
     this._footer = element("div", "footer");
-    this._more = element("span", "more");
     this._toggleButton = element("button", "toggle");
     this._toggleButton.addEventListener("click", () => this._toggleExpanded());
-    this._footer.append(this._more, this._toggleButton);
+    this._footer.append(this._toggleButton);
     this._notice = element("div", "notice");
 
     this._card.append(header, this._summary, this._jobs, this._empty, this._footer, this._notice);
@@ -709,13 +698,11 @@ class SabnzbdQueueCard extends HTMLElement {
     if (!canExpand) {
       this._expanded = false;
     }
-    const more = queue.total_jobs - queue.jobs.length;
     this._jobs.classList.toggle("expanded", this._expanded);
     this._footer.hidden = !canExpand;
-    this._more.textContent = more > 0 ? localize(hass, "more", { count: more }) : "";
     this._toggleButton.textContent = this._expanded
       ? localize(hass, "show_less")
-      : localize(hass, "show_all", { count: queue.total_jobs });
+      : localize(hass, "show_more", { count: queue.total_jobs - queue.jobs.length });
     this._toggleButton.setAttribute("aria-expanded", String(this._expanded));
   }
 

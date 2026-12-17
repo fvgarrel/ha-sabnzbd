@@ -230,8 +230,8 @@ title: Downloads
 max_jobs: 5
 ```
 
-If the queue has more jobs, **Show all** folds out the whole queue, up to 200 jobs, in a list that scrolls
-inside the card. **Show less** folds it in again.
+If the queue has more jobs, a button such as **Show 13 more** folds out the whole queue, up to 200 jobs, in a
+list that scrolls inside the card. **Show less** folds it in again.
 
 While it is visible, the card reads the queue every 5 seconds with the [queue action](#action-get-queue). The
 pause button uses the pause and resume buttons of the integration, so it is hidden if they are disabled.
