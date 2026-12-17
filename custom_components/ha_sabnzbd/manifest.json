@@ -1,6 +1,9 @@
 {
   "domain": "ha_sabnzbd",
   "name": "SABnzbd",
+  "after_dependencies": [
+    "frontend"
+  ],
   "categories": [
     "computers_network.nas_servers"
   ],
@@ -10,6 +13,9 @@
   "config_flow": true,
   "connectivity": [
     "network"
+  ],
+  "dependencies": [
+    "http"
   ],
   "documentation": "https://github.com/fvgarrel/ha-sabnzbd",
   "integration_type": "service",

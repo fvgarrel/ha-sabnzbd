@@ -3,10 +3,11 @@
 Custom integration for [SABnzbd](https://sabnzbd.org/), the Usenet downloader, distributed through the Home Assistant
 Marketplace. It shows the state, speed and queue of SABnzbd and the amount downloaded, lets you pause and
 resume downloads and limit their speed, shows when a new release of SABnzbd is out, and has an action that
-returns the jobs in the queue with their progress. It needs SABnzbd 4.0 or newer.
+returns the jobs in the queue with their progress. A dashboard card shows the queue with the progress of each
+job. It needs SABnzbd 4.0 or newer.
 
 It offers the features of the `sabnzbd` integration that ships with Home Assistant Core, plus the
-[queue action](#action-get-queue), an update entity, discovery and the Platinum tier of the Integration Quality
+[queue action](#action-get-queue), the [queue card](#queue-card), an update entity, discovery and the Platinum tier of the Integration Quality
 Scale. It uses its own domain, `ha_sabnzbd`, so it works next to the built-in integration and does not replace
 it.
 
@@ -208,6 +209,29 @@ actions:
     data:
       value: 30
 ```
+
+## Queue card
+
+The integration brings a dashboard card that shows the queue: the state and speed of SABnzbd, the progress of
+the whole queue and of each job, with what is downloaded, the size, the category and the time left. A button
+pauses or resumes SABnzbd. The card follows the light and dark theme of Home Assistant and speaks English and
+German.
+
+The integration loads the card in the frontend, so no dashboard resource is needed. Add it with
+**Add card** and search for **SABnzbd queue**, or in YAML:
+
+```yaml
+type: custom:sabnzbd-queue-card
+# Optional: the SABnzbd entry. Without it, the card shows the first SABnzbd.
+config_entry: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
+# Optional: the title, SABnzbd by default.
+title: Downloads
+# Optional: the most jobs shown, 5 by default. The card notes how many more are in the queue.
+max_jobs: 5
+```
+
+While it is visible, the card reads the queue every 5 seconds with the [queue action](#action-get-queue). The
+pause button uses the pause and resume buttons of the integration, so it is hidden if they are disabled.
 
 ## Data updates
 

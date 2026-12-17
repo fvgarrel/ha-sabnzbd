@@ -9,7 +9,7 @@ the SABnzbd API, `aiosab`.
 
 | Path | Content |
 | --- | --- |
-| `custom_components/ha_sabnzbd/` | The integration: config flow (user, SSDP, reauth, reconfigure), coordinators, binary sensor, button, number, sensor and update platforms, the `get_queue` action in `services.py` and `services.yaml`, diagnostics, `manifest.json`, `quality_scale.yaml`, `translations/` (`en.json`, `de.json`), `icons.json` and the brand images in `brand/` |
+| `custom_components/ha_sabnzbd/` | The integration: config flow (user, SSDP, reauth, reconfigure), coordinators, binary sensor, button, number, sensor and update platforms, the `get_queue` action in `services.py` and `services.yaml`, the queue card in `frontend/` (served and loaded by `card.py`), diagnostics, `manifest.json`, `quality_scale.yaml`, `translations/` (`en.json`, `de.json`), `icons.json` and the brand images in `brand/` |
 | `custom_components/ha_sabnzbd/aiosab/` | Our async client library. It lives inside the integration so the release zip ships it |
 | `lib/aiosab/` | Packaging of the client as a standalone wheel (`pyproject.toml`), its README and its tests |
 | `tests/` | Integration tests with `pytest-homeassistant`, Syrupy snapshots in `snapshots/`, JSON fixtures in `fixtures/` |
@@ -88,5 +88,8 @@ pytest --cov --cov-append
 - There is no `strings.json`: edit `translations/en.json` directly and add every new or changed text to
   `translations/de.json` as well, using the German names of the SABnzbd menus. `tests/test_translations.py`
   checks that both have the same keys and placeholders.
+- The queue card, `frontend/sabnzbd-queue-card.js`, is plain JavaScript without dependencies or a build step. It
+  uses the `ha-card` and `ha-icon` elements and the theme variables of the frontend, and reads the queue with
+  the `get_queue` action. Keep its texts in English and German.
 - hassfest and the Marketplace validation only run in CI. The Marketplace validation is skipped while
   the repository is private.

@@ -17,6 +17,7 @@ from .aiosab import (
     SabnzbdError,
     SabnzbdUnsupportedVersionError,
 )
+from .card import async_register_card
 from .const import DOMAIN, ISSUE_UNSUPPORTED_VERSION
 from .coordinator import (
     SabnzbdConfigEntry,
@@ -40,8 +41,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the actions of the SABnzbd integration."""
+    """Set up the actions and the queue card of the SABnzbd integration."""
     async_setup_services(hass)
+    await async_register_card(hass)
     return True
 
 
