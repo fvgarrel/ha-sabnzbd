@@ -91,8 +91,8 @@ jobs:
         run: |
           version="$(jq -r .homeassistant hacs.json)"
           uv pip install "homeassistant==${version}" "pytest-homeassistant[bluetooth]==${version}"
-          # The frontend that this Home Assistant version requires, for the tests of the queue card.
-          uv pip install "$(python -c 'import json, importlib.resources as r; manifest = r.files("homeassistant") / "components" / "frontend" / "manifest.json"; print(next(req for req in json.loads(manifest.read_text())["requirements"] if req.startswith("home-assistant-frontend==")))')"
+      - name: Install the frontend that this Home Assistant version requires
+        run: uv pip install "$(python script/frontend_requirement.py)"
       - name: Run client library tests
         run: >-
           pytest -c lib/aiosab/pyproject.toml lib/aiosab/tests

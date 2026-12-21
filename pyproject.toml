@@ -235,6 +235,8 @@ mark-parentheses = false
 [tool.ruff.lint.per-file-ignores]
 # The client library tests run with lib/aiosab as rootdir, outside a package.
 "lib/aiosab/tests/*" = ["INP001"]
+# Scripts print their results.
+"script/*" = ["T20"]
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true
