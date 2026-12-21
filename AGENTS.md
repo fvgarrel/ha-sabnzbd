@@ -13,7 +13,7 @@ the SABnzbd API, `aiosab`.
 | `custom_components/ha_sabnzbd/aiosab/` | Our async client library. It lives inside the integration so the release zip ships it |
 | `lib/aiosab/` | Packaging of the client as a standalone wheel (`pyproject.toml`), its README and its tests |
 | `tests/` | Integration tests with `pytest-homeassistant`, Syrupy snapshots in `snapshots/`, JSON fixtures in `fixtures/` |
-| `.github/workflows/` | `ci.yml` (Ruff, card syntax, mypy, pylint, pytest), `validate.yml` (hassfest, Marketplace validation), `release.yml` (writes the tag version into the `manifest.json` inside `ha_sabnzbd.zip` and attaches the zip to the release; in the repository, `version` in `manifest.json` stays at the placeholder `0.0.0`) |
+| `.github/workflows/` | `ci.yml` (Ruff, card syntax, mypy, pylint, pytest with the pinned versions and with the minimum Home Assistant version in `hacs.json`), `validate.yml` (hassfest, Marketplace validation), `release.yml` (writes the tag version into the `manifest.json` inside `ha_sabnzbd.zip` and attaches the zip to the release; in the repository, `version` in `manifest.json` stays at the placeholder `0.0.0`) |
 | `hacs.json` | Marketplace metadata: minimum Home Assistant version and zip release |
 | `pyproject.toml` | Ruff, pylint and mypy configuration taken from Home Assistant Core, pytest and coverage settings |
 | `requirements_test.txt` | Pinned Home Assistant and tool versions used by CI |
@@ -84,6 +84,16 @@ pytest -c lib/aiosab/pyproject.toml lib/aiosab/tests --cov --cov-report= --cov-f
 pytest --cov --cov-append
 ```
 
+- CI runs the tests a second time against the minimum Home Assistant version in `hacs.json`, with the
+  `pytest-homeassistant` release and the frontend of that version. To run them locally, install these on top of
+  `requirements_test.txt`, for example for 2026.12.0:
+
+  ```shell
+  uv pip install "homeassistant==2026.12.0" "pytest-homeassistant[bluetooth]==2026.12.0" "home-assistant-frontend==20261125.4"
+  ```
+
+  The frontend version is in `homeassistant/components/frontend/manifest.json` of that release. Raising the
+  minimum in `hacs.json` moves the CI job along.
 - Update snapshots with `pytest --snapshot-update` and review the diff.
 - There is no `strings.json`: edit `translations/en.json` directly and add every new or changed text to
   `translations/de.json` as well, using the German names of the SABnzbd menus. `tests/test_translations.py`
