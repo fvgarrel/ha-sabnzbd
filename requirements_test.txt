@@ -1,6 +1,9 @@
 homeassistant==2026.12.2
 # The frontend that Home Assistant 2026.12.2 requires, for the tests of the queue card.
 home-assistant-frontend==20261125.5
+# The habluetooth that Home Assistant 2026.12.2 pins. pytest-homeassistant patches
+# habluetooth.util.recover_adapter, which habluetooth 10 removed.
+habluetooth==7.2.1
 pytest-homeassistant==2026.12.2
 pytest-cov==7.1.0
 ruff==0.17.7
