@@ -96,7 +96,7 @@
         "name": "Free disk space (temporary folder)"
       },
       "free_disk_space_complete": {
-        "name": "Free disk space (completed folder)"
+        "name": "Free disk space"
       },
       "left": {
         "name": "Left to download"
@@ -129,7 +129,7 @@
         "name": "Total disk space (temporary folder)"
       },
       "total_disk_space_complete": {
-        "name": "Total disk space (completed folder)"
+        "name": "Total disk space"
       },
       "weekly_total": {
         "name": "Weekly total"

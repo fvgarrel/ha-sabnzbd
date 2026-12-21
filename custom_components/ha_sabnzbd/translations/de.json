@@ -96,7 +96,7 @@
         "name": "Freier Speicherplatz (temporärer Ordner)"
       },
       "free_disk_space_complete": {
-        "name": "Freier Speicherplatz (Ordner für fertige Downloads)"
+        "name": "Freier Speicherplatz"
       },
       "left": {
         "name": "Noch herunterzuladen"
@@ -129,7 +129,7 @@
         "name": "Gesamter Speicherplatz (temporärer Ordner)"
       },
       "total_disk_space_complete": {
-        "name": "Gesamter Speicherplatz (Ordner für fertige Downloads)"
+        "name": "Gesamter Speicherplatz"
       },
       "weekly_total": {
         "name": "Diese Woche heruntergeladen"

@@ -60,7 +60,7 @@
     'state': '9.39999999944121',
   })
 # ---
-# name: test_sensor_platform[sensor.sabnzbd_sabnzbd_example_com_8080_free_disk_space_completed_folder-entry]
+# name: test_sensor_platform[sensor.sabnzbd_sabnzbd_example_com_8080_free_disk_space-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -76,7 +76,7 @@
     'disabled_by': None,
     'domain': 'sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'sensor.sabnzbd_sabnzbd_example_com_8080_free_disk_space_completed_folder',
+    'entity_id': 'sensor.sabnzbd_sabnzbd_example_com_8080_free_disk_space',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -84,7 +84,7 @@
     'labels': set({
     }),
     'name': None,
-    'object_id_base': 'Free disk space (completed folder)',
+    'object_id_base': 'Free disk space',
     'options': dict({
       'sensor': dict({
         'suggested_display_precision': 2,
@@ -95,7 +95,7 @@
     }),
     'original_device_class': <SensorDeviceClass.DATA_SIZE: 'data_size'>,
     'original_icon': None,
-    'original_name': 'Free disk space (completed folder)',
+    'original_name': 'Free disk space',
     'platform': 'ha_sabnzbd',
     'previous_unique_id': None,
     'suggested_object_id': None,
@@ -105,16 +105,16 @@
     'unit_of_measurement': <UnitOfInformation.GIBIBYTES: 'GiB'>,
   })
 # ---
-# name: test_sensor_platform[sensor.sabnzbd_sabnzbd_example_com_8080_free_disk_space_completed_folder-state]
+# name: test_sensor_platform[sensor.sabnzbd_sabnzbd_example_com_8080_free_disk_space-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'data_size',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'SABnzbd @ sabnzbd.example.com:8080 Free disk space (completed folder)',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'SABnzbd @ sabnzbd.example.com:8080 Free disk space',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfInformation.GIBIBYTES: 'GiB'>,
     }),
     'context': <ANY>,
-    'entity_id': 'sensor.sabnzbd_sabnzbd_example_com_8080_free_disk_space_completed_folder',
+    'entity_id': 'sensor.sabnzbd_sabnzbd_example_com_8080_free_disk_space',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
@@ -603,7 +603,7 @@
     'state': 'downloading',
   })
 # ---
-# name: test_sensor_platform[sensor.sabnzbd_sabnzbd_example_com_8080_total_disk_space_completed_folder-entry]
+# name: test_sensor_platform[sensor.sabnzbd_sabnzbd_example_com_8080_total_disk_space-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -619,7 +619,7 @@
     'disabled_by': None,
     'domain': 'sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'sensor.sabnzbd_sabnzbd_example_com_8080_total_disk_space_completed_folder',
+    'entity_id': 'sensor.sabnzbd_sabnzbd_example_com_8080_total_disk_space',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -627,7 +627,7 @@
     'labels': set({
     }),
     'name': None,
-    'object_id_base': 'Total disk space (completed folder)',
+    'object_id_base': 'Total disk space',
     'options': dict({
       'sensor': dict({
         'suggested_display_precision': 2,
@@ -638,7 +638,7 @@
     }),
     'original_device_class': <SensorDeviceClass.DATA_SIZE: 'data_size'>,
     'original_icon': None,
-    'original_name': 'Total disk space (completed folder)',
+    'original_name': 'Total disk space',
     'platform': 'ha_sabnzbd',
     'previous_unique_id': None,
     'suggested_object_id': None,
@@ -648,16 +648,16 @@
     'unit_of_measurement': <UnitOfInformation.GIBIBYTES: 'GiB'>,
   })
 # ---
-# name: test_sensor_platform[sensor.sabnzbd_sabnzbd_example_com_8080_total_disk_space_completed_folder-state]
+# name: test_sensor_platform[sensor.sabnzbd_sabnzbd_example_com_8080_total_disk_space-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'data_size',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'SABnzbd @ sabnzbd.example.com:8080 Total disk space (completed folder)',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'SABnzbd @ sabnzbd.example.com:8080 Total disk space',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfInformation.GIBIBYTES: 'GiB'>,
     }),
     'context': <ANY>,
-    'entity_id': 'sensor.sabnzbd_sabnzbd_example_com_8080_total_disk_space_completed_folder',
+    'entity_id': 'sensor.sabnzbd_sabnzbd_example_com_8080_total_disk_space',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
