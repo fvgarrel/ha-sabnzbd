@@ -100,8 +100,8 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': 'free_disk_space_complete',
-    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_free_disk_space_complete',
+    'translation_key': 'free_disk_space',
+    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_free_disk_space',
     'unit_of_measurement': <UnitOfInformation.GIBIBYTES: 'GiB'>,
   })
 # ---
@@ -161,8 +161,8 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': 'free_disk_space',
-    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_free_disk_space',
+    'translation_key': 'free_disk_space_temporary',
+    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_free_disk_space_temporary',
     'unit_of_measurement': <UnitOfInformation.GIBIBYTES: 'GiB'>,
   })
 # ---
@@ -643,8 +643,8 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': 'total_disk_space_complete',
-    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_total_disk_space_complete',
+    'translation_key': 'total_disk_space',
+    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_total_disk_space',
     'unit_of_measurement': <UnitOfInformation.GIBIBYTES: 'GiB'>,
   })
 # ---
@@ -704,8 +704,8 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': 'total_disk_space',
-    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_total_disk_space',
+    'translation_key': 'total_disk_space_temporary',
+    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_total_disk_space_temporary',
     'unit_of_measurement': <UnitOfInformation.GIBIBYTES: 'GiB'>,
   })
 # ---

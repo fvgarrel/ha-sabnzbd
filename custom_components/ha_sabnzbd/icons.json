@@ -20,7 +20,7 @@
       "free_disk_space": {
         "default": "mdi:harddisk"
       },
-      "free_disk_space_complete": {
+      "free_disk_space_temporary": {
         "default": "mdi:harddisk"
       },
       "left": {
@@ -52,7 +52,7 @@
       "total_disk_space": {
         "default": "mdi:harddisk"
       },
-      "total_disk_space_complete": {
+      "total_disk_space_temporary": {
         "default": "mdi:harddisk"
       },
       "weekly_total": {
