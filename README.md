@@ -82,7 +82,8 @@ All entities belong to one device per server.
 | Queue (sensor) | Size of the jobs in the queue |
 | Left to download (sensor) | What is left to download of the jobs in the queue |
 | Queue count (sensor) | Number of jobs in the queue |
-| Free disk space, Total disk space (diagnostic sensors) | Space of the disk with the folder for incomplete downloads |
+| Free disk space (temporary folder), Total disk space (temporary folder) (diagnostic sensors) | Space of the disk with the temporary download folder, where SABnzbd keeps incomplete downloads |
+| Free disk space (completed folder), Total disk space (completed folder) (diagnostic sensors) | Space of the disk with the completed download folder, where SABnzbd moves finished downloads. The same values as for the temporary folder when both folders are on one disk |
 | Daily total, Weekly total, Monthly total (sensors, disabled by default) | Downloaded since the start of the day, week and month |
 | Overall total (sensor) | Downloaded in total |
 | Warnings (diagnostic binary sensor) | On while SABnzbd shows warnings or errors in its status window |

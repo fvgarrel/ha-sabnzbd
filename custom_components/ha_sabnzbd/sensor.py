@@ -112,6 +112,28 @@ SENSOR_QUEUE: tuple[SabnzbdSensorEntityDescription[Queue], ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.download_disk_free,
     ),
+    SabnzbdSensorEntityDescription[Queue](
+        key="total_disk_space_complete",
+        translation_key="total_disk_space_complete",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.BYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIBIBYTES,
+        suggested_display_precision=2,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.complete_disk_size,
+    ),
+    SabnzbdSensorEntityDescription[Queue](
+        key="free_disk_space_complete",
+        translation_key="free_disk_space_complete",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.BYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIBIBYTES,
+        suggested_display_precision=2,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.complete_disk_free,
+    ),
 )
 
 SENSOR_SERVER_STATS: tuple[SabnzbdSensorEntityDescription[ServerStats], ...] = (
