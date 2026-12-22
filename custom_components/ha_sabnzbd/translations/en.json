@@ -138,6 +138,9 @@
           "paused": "Paused"
         }
       },
+      "time_left": {
+        "name": "Time left"
+      },
       "total_disk_space": {
         "name": "Total disk space"
       },

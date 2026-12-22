@@ -82,6 +82,7 @@ All entities belong to one device per server.
 | Speed (sensor) | Current download speed |
 | Queue (sensor) | Size of the jobs in the queue |
 | Left to download (sensor) | What is left to download of the jobs in the queue |
+| Time left (sensor) | Time until the queue is downloaded at the current speed. Unknown while nothing is downloading but jobs are left, such as while SABnzbd is paused |
 | Queue count (sensor) | Number of jobs in the queue |
 | Free disk space, Total disk space (diagnostic sensors) | Space of the disk with the completed download folder, where SABnzbd moves finished downloads |
 | Free disk space (temporary folder), Total disk space (temporary folder) (diagnostic sensors) | Space of the disk with the temporary download folder, where SABnzbd keeps incomplete downloads. The same values as for the completed folder when both folders are on one disk |

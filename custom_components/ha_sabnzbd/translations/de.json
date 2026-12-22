@@ -138,6 +138,9 @@
           "paused": "Pausiert"
         }
       },
+      "time_left": {
+        "name": "Restzeit"
+      },
       "total_disk_space": {
         "name": "Gesamter Speicherplatz"
       },
