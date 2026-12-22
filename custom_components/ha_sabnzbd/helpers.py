@@ -17,6 +17,7 @@ from .aiosab import (
     SabnzbdError,
     SabnzbdForbiddenError,
     SabnzbdNzbKeyError,
+    SabnzbdNzbRejectedError,
     SabnzbdUnsupportedVersionError,
 )
 from .const import DOMAIN, LOGGER
@@ -52,6 +53,8 @@ def error_translation(err: SabnzbdError) -> tuple[str, dict[str, str] | None]:
             return "unsupported_version", None
         case SabnzbdConfigLockedError():
             return "config_locked", None
+        case SabnzbdNzbRejectedError():
+            return "nzb_rejected", None
         case SabnzbdApiError():
             # An error this integration does not expect. The text of SABnzbd
             # is the only hint to its cause.

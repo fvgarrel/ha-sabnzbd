@@ -24,6 +24,7 @@ from aiosab import (
     SabnzbdConnectionError,
     SabnzbdForbiddenError,
     SabnzbdNzbKeyError,
+    SabnzbdNzbRejectedError,
     SabnzbdResponseError,
     SabnzbdUnsupportedVersionError,
     ServerConnection,
@@ -1166,6 +1167,83 @@ async def test_resume(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
     await client.resume()
 
     assert sabnzbd.requests[0].query["mode"] == "resume"
+
+
+async def test_add_url(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """add_url() returns the ID of the job that SABnzbd adds."""
+    sabnzbd.reply("addurl", {"status": True, "nzo_ids": ["SABnzbd_nzo_kyt1f0"]})
+
+    nzo_id = await client.add_url(
+        "https://example.com/get?id=1&key=a b",
+        name="Ubuntu 24.04",
+        category="software",
+        priority=JobPriority.LOW,
+    )
+
+    assert nzo_id == "SABnzbd_nzo_kyt1f0"
+    assert sabnzbd.requests[0].query == {
+        "mode": "addurl",
+        "output": "json",
+        "apikey": API_KEY,
+        "name": "https://example.com/get?id=1&key=a b",
+        "nzbname": "Ubuntu 24.04",
+        "cat": "software",
+        "priority": "-1",
+    }
+
+
+async def test_add_url_defaults(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """add_url() leaves the options that are not given to SABnzbd."""
+    sabnzbd.reply("addurl", {"status": True, "nzo_ids": ["SABnzbd_nzo_kyt1f0"]})
+
+    await client.add_url(URL("https://example.com/file.nzb"))
+
+    assert sabnzbd.requests[0].query == {
+        "mode": "addurl",
+        "output": "json",
+        "apikey": API_KEY,
+        "name": "https://example.com/file.nzb",
+    }
+
+
+@pytest.mark.parametrize("url", ["ftp://example.com/file.nzb", "/file.nzb", ""])
+async def test_add_url_invalid(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, url: str
+) -> None:
+    """URLs that SABnzbd cannot fetch are rejected without a request."""
+    with pytest.raises(ValueError, match="http or https"):
+        await client.add_url(url)
+
+    assert not sabnzbd.requests
+
+
+async def test_add_url_rejected(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """add_url() raises an error if SABnzbd does not add the NZB."""
+    sabnzbd.reply("addurl", {"status": False, "nzo_ids": []})
+
+    with pytest.raises(SabnzbdNzbRejectedError):
+        await client.add_url("https://example.com/file.nzb")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"status": True},
+        {"status": True, "nzo_ids": [None]},
+        {"status": True, "nzo_ids": "SABnzbd_nzo_kyt1f0"},
+        [],
+    ],
+)
+async def test_add_url_unexpected(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, payload: Any
+) -> None:
+    """An unexpected response raises a response error, not a rejection."""
+    sabnzbd.reply("addurl", payload)
+
+    with pytest.raises(SabnzbdResponseError) as err:
+        await client.add_url("https://example.com/file.nzb")
+
+    assert not isinstance(err.value, SabnzbdNzbRejectedError)
 
 
 @pytest.mark.parametrize("percentage", [0, 1, 50, 100])

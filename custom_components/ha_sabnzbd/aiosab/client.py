@@ -20,6 +20,7 @@ from .exceptions import (
     SabnzbdConnectionError,
     SabnzbdForbiddenError,
     SabnzbdNzbKeyError,
+    SabnzbdNzbRejectedError,
     SabnzbdResponseError,
     SabnzbdUnsupportedVersionError,
 )
@@ -389,6 +390,47 @@ class SabnzbdClient:
     async def resume(self) -> None:
         """Resume the downloader, also before a timed pause ends."""
         await self._call("resume")
+
+    async def add_url(
+        self,
+        url: str | URL,
+        *,
+        name: str | None = None,
+        category: str | None = None,
+        priority: JobPriority | None = None,
+    ) -> str:
+        """Add an NZB from an http or https URL and return the ID of its job.
+
+        SABnzbd fetches the NZB after this call, so a URL that does not work
+        only shows up as a failed job in its history.
+
+        Without a name, the job is named after the NZB. Without a category
+        or priority, and for a category that does not exist, the defaults of
+        SABnzbd apply.
+
+        Raises SabnzbdNzbRejectedError if SABnzbd does not add the NZB.
+        """
+        # SABnzbd 4 drops other URLs, but reports a success.
+        if not str(url).lower().startswith(("http://", "https://")):
+            msg = "url must be an http or https URL"
+            raise ValueError(msg)
+        data = await self._call(
+            "addurl",
+            {
+                "name": str(url),
+                "nzbname": name or None,
+                "cat": category or None,
+                "priority": None if priority is None else priority.number,
+            },
+        )
+        nzo_ids = _member(data, "nzo_ids")
+        if not data.get("status") or not nzo_ids:
+            msg = "SABnzbd did not add the NZB"
+            raise SabnzbdNzbRejectedError(msg)
+        if not isinstance(nzo_ids, list) or not isinstance(nzo_ids[0], str):
+            msg = f"Expected a list of IDs for 'nzo_ids', got {nzo_ids!r:.100}"
+            raise SabnzbdResponseError(msg)
+        return nzo_ids[0]
 
     async def set_speed_limit(self, percentage: int) -> None:
         """Limit the download speed to a percentage of the maximum line speed.
