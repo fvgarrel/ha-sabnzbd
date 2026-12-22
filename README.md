@@ -7,9 +7,9 @@ returns the jobs in the queue with their progress. A dashboard card shows the qu
 job. It needs SABnzbd 4.0 or newer.
 
 It offers the features of the `sabnzbd` integration that ships with Home Assistant Core, plus the
-[queue action](#action-get-queue), the [queue card](#queue-card), an update entity, discovery and the Platinum tier of the Integration Quality
-Scale. It uses its own domain, `ha_sabnzbd`, so it works next to the built-in integration and does not replace
-it.
+[queue action](#action-get-queue), an action to [add an NZB](#action-add-nzb), the [queue card](#queue-card), an
+update entity, discovery and the Platinum tier of the Integration Quality Scale. It uses its own domain,
+`ha_sabnzbd`, so it works next to the built-in integration and does not replace it.
 
 Use it, for example, to:
 
@@ -211,6 +211,33 @@ actions:
       value: 30
 ```
 
+## Action: Add NZB
+
+`ha_sabnzbd.add_nzb` adds an NZB to the queue. SABnzbd fetches it from the URL itself.
+
+| Field | Description |
+| --- | --- |
+| `config_entry_id` | The SABnzbd server. In the action editor, pick it from the list. |
+| `url` | The `http` or `https` address of the NZB. SABnzbd must be able to reach it. |
+| `name` | Optional. Name of the job. Without it, the job is named after the NZB. |
+| `category` | Optional. Name of a category of SABnzbd. Without it, or if it does not exist, the default category is used. |
+| `priority` | Optional. `force`, `high`, `normal` or `low`. Without it, the priority of the category is used. Jobs with `force` download even while SABnzbd is paused. |
+
+```yaml
+action: ha_sabnzbd.add_nzb
+data:
+  config_entry_id: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
+  url: https://example.com/ubuntu.nzb
+  category: software
+  priority: high
+response_variable: added
+```
+
+The response has the ID of the job in `id`, the same as in the [queue action](#action-get-queue). SABnzbd fetches
+the NZB after the action is done, so a URL that does not work is not an error of the action, but a failed job in
+the history of SABnzbd. The action fails if SABnzbd does not add the NZB at all, for example because it is set to
+discard duplicates.
+
 ## Queue card
 
 The integration brings a dashboard card that shows the queue: the state and speed of SABnzbd, the progress of
@@ -274,7 +301,7 @@ rejected during setup, and a configured server that is downgraded raises a repai
   default; without it, the latest version is unknown. With the option set to test releases too, the entity
   also offers beta and release candidate versions. It cannot install a release, since SABnzbd is updated
   outside of it, for example with a new container image or the app.
-- The integration does not add NZB files and does not show the history of SABnzbd.
+- The integration adds NZB files only by URL, not as an upload, and does not show the history of SABnzbd.
 
 ## Troubleshooting
 

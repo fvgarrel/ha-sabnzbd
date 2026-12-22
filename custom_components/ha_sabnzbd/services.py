@@ -12,9 +12,10 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.helpers import service
+from homeassistant.helpers import config_validation as cv, service
 from homeassistant.helpers.selector import ConfigEntrySelector
 
+from .aiosab import JobPriority
 from .const import DOMAIN
 from .coordinator import SabnzbdConfigEntry
 from .helpers import async_call_api, queue_data
@@ -23,14 +24,42 @@ from .helpers import async_call_api, queue_data
 class SabnzbdService(StrEnum):
     """Actions of the SABnzbd integration."""
 
+    ADD_NZB = "add_nzb"
     GET_QUEUE = "get_queue"
 
 
 class SabnzbdServiceArgument(StrEnum):
     """Fields of the actions of the SABnzbd integration."""
 
+    CATEGORY = "category"
     LIMIT = "limit"
+    NAME = "name"
+    PRIORITY = "priority"
+    URL = "url"
 
+
+# The priorities an NZB can be added with. SABnzbd only uses the others itself.
+ADD_PRIORITIES = {
+    priority.lower(): priority
+    for priority in (
+        JobPriority.FORCE,
+        JobPriority.HIGH,
+        JobPriority.NORMAL,
+        JobPriority.LOW,
+    )
+}
+
+ADD_NZB_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CommonServiceArgument.CONFIG_ENTRY_ID): ConfigEntrySelector(
+            {"integration": DOMAIN}
+        ),
+        probatio.Required(SabnzbdServiceArgument.URL): cv.url,
+        probatio.Optional(SabnzbdServiceArgument.NAME): cv.string,
+        probatio.Optional(SabnzbdServiceArgument.CATEGORY): cv.string,
+        probatio.Optional(SabnzbdServiceArgument.PRIORITY): probatio.In(ADD_PRIORITIES),
+    }
+)
 
 GET_QUEUE_SCHEMA = probatio.Schema(
     {
@@ -42,6 +71,25 @@ GET_QUEUE_SCHEMA = probatio.Schema(
         ),
     }
 )
+
+
+async def _async_add_nzb(call: ServiceCall) -> ServiceResponse:
+    """Add an NZB from a URL and return the ID of its job."""
+    entry: SabnzbdConfigEntry = service.async_get_config_entry(
+        call.hass, DOMAIN, call.data[CommonServiceArgument.CONFIG_ENTRY_ID]
+    )
+    coordinator = entry.runtime_data.queue
+    priority: str | None = call.data.get(SabnzbdServiceArgument.PRIORITY)
+    job_id = await async_call_api(
+        coordinator.api.add_url(
+            call.data[SabnzbdServiceArgument.URL],
+            name=call.data.get(SabnzbdServiceArgument.NAME),
+            category=call.data.get(SabnzbdServiceArgument.CATEGORY),
+            priority=None if priority is None else ADD_PRIORITIES[priority],
+        )
+    )
+    await coordinator.async_request_refresh()
+    return {"id": job_id}
 
 
 async def _async_get_queue(call: ServiceCall) -> ServiceResponse:
@@ -60,6 +108,13 @@ async def _async_get_queue(call: ServiceCall) -> ServiceResponse:
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the SABnzbd integration."""
+    hass.services.async_register(
+        DOMAIN,
+        SabnzbdService.ADD_NZB,
+        _async_add_nzb,
+        schema=ADD_NZB_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(
         DOMAIN,
         SabnzbdService.GET_QUEUE,

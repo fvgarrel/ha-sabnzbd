@@ -1,3 +1,38 @@
+add_nzb:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ha_sabnzbd
+    url:
+      required: true
+      example: "https://example.com/ubuntu.nzb"
+      selector:
+        text:
+          type: url
+    name:
+      required: false
+      example: Ubuntu 24.04
+      selector:
+        text:
+    category:
+      required: false
+      example: software
+      selector:
+        text:
+    priority:
+      required: false
+      example: high
+      selector:
+        select:
+          options:
+            - force
+            - high
+            - normal
+            - low
+          translation_key: priority
+
 get_queue:
   fields:
     config_entry_id:

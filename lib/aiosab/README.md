@@ -42,6 +42,7 @@ After a successful `initialize()`, `base_url` and `server_url` hold the URL that
 | `release_check_enabled()` | `get_config` `misc` `check_new_rel` | Whether SABnzbd checks for new releases (Config → General → Check for New Release) |
 | `pause()`, `pause(timedelta(minutes=30))` | `pause`, `config` `set_pause` | Pauses the downloader, with a duration it resumes after it |
 | `resume()` | `resume` | Resumes the downloader, also during a timed pause |
+| `add_url("https://example.com/file.nzb", name=, category=, priority=)` | `addurl` | Adds an NZB that SABnzbd fetches from the URL and returns the ID of the job |
 | `set_speed_limit(50)` | `config` `speedlimit` | Limits the speed to a percentage of the maximum line speed set in SABnzbd; `0` removes the limit |
 
 The API key is sent as the `apikey` parameter, as SABnzbd expects it. It never appears in log messages or in
@@ -97,7 +98,7 @@ All errors derive from `SabnzbdError`, which has the HTTP `status` and the reaso
 | `SabnzbdAuthenticationError` | Wrong or missing API key; `SabnzbdNzbKeyError` if the NZB key was given |
 | `SabnzbdForbiddenError` | SABnzbd denied access for another reason; `reason` is an `AccessDenial`: `EXTERNAL_ACCESS` (the option "External internet access"), `HOSTNAME` (the hostname check) or `UNKNOWN`. Also raised with status 401 for a proxy that asks for HTTP authentication |
 | `SabnzbdUnsupportedVersionError` | SABnzbd is older than 4.0; `version` holds its version |
-| `SabnzbdApiError` | SABnzbd refused the call and said why in `detail`; `SabnzbdConfigLockedError` if the option `config_lock` forbids changes |
+| `SabnzbdApiError` | SABnzbd refused the call and said why in `detail`; `SabnzbdConfigLockedError` if the option `config_lock` forbids changes. `SabnzbdNzbRejectedError` has no `detail`, since SABnzbd gives no reason when it does not add an NZB |
 | `SabnzbdResponseError` | Any other HTTP error, a redirect or an unexpected response |
 
 SABnzbd only says why it denies a request with HTTP 403 if the option "API warnings" is enabled, which is the
