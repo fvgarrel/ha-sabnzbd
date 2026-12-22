@@ -7,9 +7,10 @@ returns the jobs in the queue with their progress. A dashboard card shows the qu
 job. It needs SABnzbd 4.0 or newer.
 
 It offers the features of the `sabnzbd` integration that ships with Home Assistant Core, plus the
-[queue action](#action-get-queue), an action to [add an NZB](#action-add-nzb), the [queue card](#queue-card), an
-update entity, discovery and the Platinum tier of the Integration Quality Scale. It uses its own domain,
-`ha_sabnzbd`, so it works next to the built-in integration and does not replace it.
+[queue action](#action-get-queue), actions to [add an NZB](#action-add-nzb) and to
+[pause for a time](#action-pause-for-a-time), the [queue card](#queue-card), an update entity, discovery and the
+Platinum tier of the Integration Quality Scale. It uses its own domain, `ha_sabnzbd`, so it works next to the
+built-in integration and does not replace it.
 
 Use it, for example, to:
 
@@ -239,6 +240,25 @@ the NZB after the action is done, so a URL that does not work is not an error of
 the history of SABnzbd. The action fails if SABnzbd does not add the NZB at all, for example because it is set to
 discard duplicates.
 
+## Action: Pause for a time
+
+`ha_sabnzbd.pause` pauses the downloads for a while, and SABnzbd resumes them on its own afterwards, even if Home
+Assistant is not running then. To pause without an end, use the **Pause** button. The **Resume** button also ends
+a pause for a time early, and running the action again starts the time anew.
+
+| Field | Description |
+| --- | --- |
+| `config_entry_id` | The SABnzbd server. In the action editor, pick it from the list. |
+| `duration` | How long to pause, in whole minutes, at least one. |
+
+```yaml
+action: ha_sabnzbd.pause
+data:
+  config_entry_id: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
+  duration:
+    minutes: 30
+```
+
 ## Queue card
 
 The integration brings a dashboard card that shows the queue: the state and speed of SABnzbd, the progress of
@@ -271,9 +291,9 @@ are disabled.
 ## Data updates
 
 The integration polls SABnzbd: the state, speed, queue and disk space every 30 seconds, and the downloaded
-totals every minute. The buttons and the speed limit update the entities right after they are used. The
-queue action always asks SABnzbd, so it returns the current queue. While a [queue card](#queue-card) is
-visible, the integration also gets the queue every 5 seconds for it.
+totals every minute. The buttons, the speed limit and the actions that pause or add an NZB update the entities
+right after they are used. The queue action always asks SABnzbd, so it returns the current queue. While a [queue
+card](#queue-card) is visible, the integration also gets the queue every 5 seconds for it.
 
 SABnzbd checks for new releases itself, ten minutes after it starts and then once a day. The update entity
 reads the result every hour, and right away once SABnzbd runs another version.
@@ -311,7 +331,7 @@ rejected during setup, and a configured server that is downgraded raises a repai
 | Invalid API key | Copy the **API Key**, not the **NZB Key**, from **Config → General → Security**. |
 | Access denied: hostname verification failed | SABnzbd only accepts its own host names. Add the host name you use to `host_whitelist` in **Config → Specials**, or use the IP address. |
 | Access denied: external internet access | SABnzbd treats Home Assistant as outside the local network. Allow **Full API** under **External internet access** in **Config → General**, or add the network of Home Assistant to `local_ranges` in **Config → Specials**. |
-| Configuration locked | Setting the speed limit changes the configuration of SABnzbd, which the option `config_lock` in its `sabnzbd.ini` forbids. |
+| Configuration locked | SABnzbd refuses to set the speed limit or to pause for a time while the option `config_lock` in its `sabnzbd.ini` is on. |
 | Repair: unsupported SABnzbd version | Update SABnzbd to 4.0 or newer, then reload the entry. |
 
 SABnzbd only gives the reason for a denied request while `api_warnings` in **Config → Specials** is on, which

@@ -1,5 +1,6 @@
 """Actions of the SABnzbd integration."""
 
+from datetime import timedelta
 from enum import StrEnum
 
 import probatio
@@ -26,12 +27,14 @@ class SabnzbdService(StrEnum):
 
     ADD_NZB = "add_nzb"
     GET_QUEUE = "get_queue"
+    PAUSE = "pause"
 
 
 class SabnzbdServiceArgument(StrEnum):
     """Fields of the actions of the SABnzbd integration."""
 
     CATEGORY = "category"
+    DURATION = "duration"
     LIMIT = "limit"
     NAME = "name"
     PRIORITY = "priority"
@@ -61,6 +64,14 @@ ADD_NZB_SCHEMA = probatio.Schema(
     }
 )
 
+
+def _whole_minutes(value: timedelta) -> timedelta:
+    """Validate a duration for SABnzbd, which pauses for whole minutes."""
+    if value % timedelta(minutes=1):
+        raise probatio.Invalid("The duration must be a whole number of minutes")
+    return value
+
+
 GET_QUEUE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CommonServiceArgument.CONFIG_ENTRY_ID): ConfigEntrySelector(
@@ -68,6 +79,17 @@ GET_QUEUE_SCHEMA = probatio.Schema(
         ),
         probatio.Optional(SabnzbdServiceArgument.LIMIT): probatio.All(
             probatio.Coerce(int), probatio.Range(min=1)
+        ),
+    }
+)
+
+PAUSE_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CommonServiceArgument.CONFIG_ENTRY_ID): ConfigEntrySelector(
+            {"integration": DOMAIN}
+        ),
+        probatio.Required(SabnzbdServiceArgument.DURATION): probatio.All(
+            cv.time_period, probatio.Range(min=timedelta(minutes=1)), _whole_minutes
         ),
     }
 )
@@ -105,6 +127,18 @@ async def _async_get_queue(call: ServiceCall) -> ServiceResponse:
     return queue_data(queue)
 
 
+async def _async_pause(call: ServiceCall) -> None:
+    """Pause the downloader, which resumes on its own after the duration."""
+    entry: SabnzbdConfigEntry = service.async_get_config_entry(
+        call.hass, DOMAIN, call.data[CommonServiceArgument.CONFIG_ENTRY_ID]
+    )
+    coordinator = entry.runtime_data.queue
+    await async_call_api(
+        coordinator.api.pause(call.data[SabnzbdServiceArgument.DURATION])
+    )
+    await coordinator.async_request_refresh()
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the SABnzbd integration."""
@@ -121,4 +155,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_get_queue,
         schema=GET_QUEUE_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SabnzbdService.PAUSE,
+        _async_pause,
+        schema=PAUSE_SCHEMA,
     )

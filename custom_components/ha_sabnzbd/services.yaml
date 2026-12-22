@@ -47,3 +47,17 @@ get_queue:
         number:
           min: 1
           mode: box
+
+pause:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ha_sabnzbd
+    duration:
+      required: true
+      example: "00:30:00"
+      selector:
+        duration:
+          enable_second: false

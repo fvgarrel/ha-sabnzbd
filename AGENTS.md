@@ -9,7 +9,7 @@ the SABnzbd API, `aiosab`.
 
 | Path | Content |
 | --- | --- |
-| `custom_components/ha_sabnzbd/` | The integration: config flow (user, SSDP, reauth, reconfigure), coordinators, binary sensor, button, number, sensor and update platforms, the `add_nzb` and `get_queue` actions in `services.py` and `services.yaml`, the queue card in `frontend/` (served and loaded by `card.py`, fed by the websocket command in `websocket_api.py`), diagnostics, `manifest.json`, `quality_scale.yaml`, `translations/` (`en.json`, `de.json`), `icons.json` and the brand images in `brand/` |
+| `custom_components/ha_sabnzbd/` | The integration: config flow (user, SSDP, reauth, reconfigure), coordinators, binary sensor, button, number, sensor and update platforms, the `add_nzb`, `get_queue` and `pause` actions in `services.py` and `services.yaml`, the queue card in `frontend/` (served and loaded by `card.py`, fed by the websocket command in `websocket_api.py`), diagnostics, `manifest.json`, `quality_scale.yaml`, `translations/` (`en.json`, `de.json`), `icons.json` and the brand images in `brand/` |
 | `custom_components/ha_sabnzbd/aiosab/` | Our async client library. It lives inside the integration so the release zip ships it |
 | `lib/aiosab/` | Packaging of the client as a standalone wheel (`pyproject.toml`), its README and its tests |
 | `tests/` | Integration tests with `pytest-homeassistant`, Syrupy snapshots in `snapshots/`, JSON fixtures in `fixtures/` |
