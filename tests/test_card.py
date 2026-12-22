@@ -8,6 +8,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.ha_sabnzbd.const import DOMAIN
+from custom_components.ha_sabnzbd.websocket_api import POST_PROCESSING_STATUSES
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_integration
@@ -94,6 +95,14 @@ def test_card_texts() -> None:
     used = set(re.findall(r"localize\((?:[^,()]|\(\))*,\s*\"(\w+)\"", source))
     used |= {f"status_{key}" for key in _constant_names(source, "QUEUE_ICONS")}
     used |= {f"job_{key}" for key in _constant_names(source, "JOB_ICONS")}
+    used |= {f"step_{key}" for key in _constant_names(source, "STEP_ICONS")}
     used |= {f"priority_{key}" for key in _constant_names(source, "PRIORITIES")}
     used |= {"config_entry", "title", "max_jobs"}
     assert used <= set(strings["en"])
+
+
+def test_card_knows_all_steps() -> None:
+    """Test the card has an icon for every step of the post-processing."""
+    steps = {status.lower() for status in POST_PROCESSING_STATUSES}
+
+    assert _constant_names(_card_source(), "STEP_ICONS") == steps | {"unknown"}

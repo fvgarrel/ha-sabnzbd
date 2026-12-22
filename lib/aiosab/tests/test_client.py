@@ -757,7 +757,9 @@ async def test_history_invalid_arguments(
     assert not sabnzbd.requests
 
 
-@pytest.mark.parametrize("payload", [{}, {"history": []}, {"history": {}}])
+@pytest.mark.parametrize(
+    "payload", [{}, {"history": []}, {"history": {}}, {"history": False}]
+)
 async def test_history_unexpected(
     client: SabnzbdClient, sabnzbd: MockSabnzbd, payload: Any
 ) -> None:

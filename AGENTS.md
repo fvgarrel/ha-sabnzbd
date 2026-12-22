@@ -108,8 +108,9 @@ pytest --cov --cov-append
   checks that both have the same keys and placeholders.
 - The queue card, `frontend/sabnzbd-queue-card.js`, is plain JavaScript without dependencies or a build step. It
   uses the `ha-card` and `ha-icon` elements and the theme variables of the frontend. It subscribes to the queue
-  with the websocket command `ha_sabnzbd/queue/subscribe`, not the `get_queue` action, because every action call
-  is recorded as an event and a failed one is logged as an error. Keep its texts in English and German in
-  `STRINGS`, which `tests/test_card.py` reads as JSON. CI checks its syntax with `node --check`.
+  and the jobs in post-processing with the websocket command `ha_sabnzbd/queue/subscribe`, not the `get_queue`
+  action, because every action call is recorded as an event and a failed one is logged as an error. Keep its
+  texts in English and German in `STRINGS`, which `tests/test_card.py` reads as JSON. CI checks its syntax with
+  `node --check`.
 - hassfest and the Marketplace validation only run in CI. The Marketplace validation is skipped while
   the repository is private.

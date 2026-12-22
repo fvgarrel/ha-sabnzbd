@@ -306,9 +306,10 @@ data:
 ## Queue card
 
 The integration brings a dashboard card that shows the queue: the state and speed of SABnzbd, the progress of
-the whole queue and of each job, with what is downloaded, the size, the category and the time left. A button
-pauses or resumes SABnzbd. The card follows the light and dark theme of Home Assistant and speaks English and
-German.
+the whole queue and of each job, with what is downloaded, the size, the category and the time left. Jobs that
+are downloaded stay at the top of the list until their post-processing is done, with its current step: checking,
+repairing, unpacking, moving or running your script. A button pauses or resumes SABnzbd. The card follows the
+light and dark theme of Home Assistant and speaks English and German.
 
 The integration loads the card in the frontend, so no dashboard resource is needed. Add it with
 **Add card** and search for **SABnzbd queue**, or in YAML:
@@ -319,15 +320,15 @@ type: custom:sabnzbd-queue-card
 config_entry: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
 # Optional: the title, SABnzbd by default.
 title: Downloads
-# Optional: the most jobs shown, from 1 to 50, 5 by default.
+# Optional: the most jobs shown, with those in post-processing, from 1 to 50, 5 by default.
 max_jobs: 5
 ```
 
-If the queue has more jobs, a button such as **Show 13 more** folds out the whole queue, up to 200 jobs, in a
+If there are more jobs, a button such as **Show 13 more** folds out the whole queue, up to 200 jobs, in a
 list that scrolls inside the card. **Show less** folds it in again.
 
 While it is visible, the card subscribes to the queue over the websocket API of Home Assistant, which sends it
-every 5 seconds. All open cards of a SABnzbd server share one request. Unlike the
+every 5 seconds. All open cards of a SABnzbd server share its requests. Unlike the
 [queue action](#action-get-queue), this writes no events to the database and no errors to the log while SABnzbd
 is not available. The pause button uses the pause and resume buttons of the integration, so it is hidden if they
 are disabled.
@@ -338,7 +339,7 @@ The integration polls SABnzbd: the state, speed, queue and disk space every 30 s
 the [download event](#download-event) every 30 seconds too, and the downloaded totals every minute. The buttons,
 the speed limit and the actions that pause or add an NZB update the entities right after they are used. The
 queue action always asks SABnzbd, so it returns the current queue. While a [queue card](#queue-card) is visible,
-the integration also gets the queue every 5 seconds for it.
+the integration also gets the queue and the jobs in post-processing every 5 seconds for it.
 
 SABnzbd checks for new releases itself, ten minutes after it starts and then once a day. The update entity
 reads the result every hour, and right away once SABnzbd runs another version.

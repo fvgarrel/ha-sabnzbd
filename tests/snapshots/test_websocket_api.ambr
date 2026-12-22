@@ -49,11 +49,28 @@
         'time_left': 0,
       }),
     ]),
+    'post_processing': list([
+      dict({
+        'category': 'software',
+        'id': 'SABnzbd_nzo_pp0001',
+        'name': 'Fedora.43.Workstation',
+        'size': 2362232012,
+        'status': 'extracting',
+      }),
+      dict({
+        'category': None,
+        'id': 'SABnzbd_nzo_pp0002',
+        'name': 'Mint.22.Cinnamon',
+        'size': 2040109465,
+        'status': 'queued',
+      }),
+    ]),
     'size': 6803286917,
     'size_left': 3213413581,
     'speed': 9061366,
     'status': 'downloading',
     'time_left': 346,
     'total_jobs': 3,
+    'total_post_processing': 2,
   })
 # ---
