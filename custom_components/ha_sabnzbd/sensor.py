@@ -10,7 +10,12 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfDataRate, UnitOfInformation
+from homeassistant.const import (
+    EntityCategory,
+    UnitOfDataRate,
+    UnitOfInformation,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
@@ -37,6 +42,17 @@ STATUS_OPTIONS = [
 def _status(status: DownloaderStatus) -> str | None:
     """Return the sensor state of the downloader, or None if it is unknown."""
     return None if status is DownloaderStatus.UNKNOWN else status.value.lower()
+
+
+def _time_left(queue: Queue) -> float | None:
+    """Return the seconds until the queue is done, or None if they are unknown.
+
+    SABnzbd calculates the time left from the current speed. Without a speed,
+    such as while it is paused, it reports 0 although jobs are left.
+    """
+    if queue.size_left and not queue.time_left:
+        return None
+    return queue.time_left.total_seconds()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -83,6 +99,16 @@ SENSOR_QUEUE: tuple[SabnzbdSensorEntityDescription[Queue], ...] = (
         suggested_display_precision=2,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: data.size_left,
+    ),
+    SabnzbdSensorEntityDescription[Queue](
+        key="time_left",
+        translation_key="time_left",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=_time_left,
     ),
     SabnzbdSensorEntityDescription[Queue](
         key="queue_count",
