@@ -1,6 +1,7 @@
 """Tests for the actions of the SABnzbd integration."""
 
 from dataclasses import replace
+from datetime import timedelta
 from unittest.mock import AsyncMock
 
 import probatio
@@ -11,6 +12,7 @@ from custom_components.ha_sabnzbd.aiosab import (
     AccessDenial,
     JobPriority,
     JobStatus,
+    SabnzbdConfigLockedError,
     SabnzbdConnectionError,
     SabnzbdForbiddenError,
 )
@@ -168,3 +170,98 @@ async def test_get_queue_invalid_limit(
             blocking=True,
             return_response=True,
         )
+
+
+@pytest.mark.usefixtures("init_integration")
+@pytest.mark.parametrize(
+    ("duration", "expected"),
+    [
+        ({"minutes": 30}, timedelta(minutes=30)),
+        ({"hours": 1, "minutes": 30}, timedelta(minutes=90)),
+        ("00:45:00", timedelta(minutes=45)),
+    ],
+)
+async def test_pause(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_sabnzbd: AsyncMock,
+    duration: object,
+    expected: timedelta,
+) -> None:
+    """Test the action pauses for the duration and updates the entities."""
+    mock_sabnzbd.queue.reset_mock()
+
+    await hass.services.async_call(
+        DOMAIN,
+        SabnzbdService.PAUSE,
+        {
+            CommonServiceArgument.CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+            SabnzbdServiceArgument.DURATION: duration,
+        },
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+    mock_sabnzbd.pause.assert_called_once_with(expected)
+    mock_sabnzbd.queue.assert_called_once_with(limit=1)
+
+
+@pytest.mark.usefixtures("init_integration")
+@pytest.mark.parametrize(
+    "duration", [{"seconds": 0}, {"seconds": 90}, {"minutes": -5}, "soon"]
+)
+async def test_pause_invalid_duration(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_sabnzbd: AsyncMock,
+    duration: object,
+) -> None:
+    """Test the duration must be a whole number of minutes, at least one."""
+    with pytest.raises(probatio.Invalid):
+        await hass.services.async_call(
+            DOMAIN,
+            SabnzbdService.PAUSE,
+            {
+                CommonServiceArgument.CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+                SabnzbdServiceArgument.DURATION: duration,
+            },
+            blocking=True,
+        )
+
+    mock_sabnzbd.pause.assert_not_called()
+
+
+@pytest.mark.usefixtures("init_integration")
+@pytest.mark.parametrize(
+    ("error", "translation_key"),
+    [
+        (SabnzbdConnectionError(), "cannot_connect"),
+        (SabnzbdConfigLockedError(detail="Configuration locked"), "config_locked"),
+    ],
+)
+async def test_pause_error(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_sabnzbd: AsyncMock,
+    error: Exception,
+    translation_key: str,
+) -> None:
+    """Test errors of the API are raised as translated errors.
+
+    SABnzbd refuses a timed pause while its configuration is locked.
+    """
+    mock_sabnzbd.pause.side_effect = error
+
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            SabnzbdService.PAUSE,
+            {
+                CommonServiceArgument.CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+                SabnzbdServiceArgument.DURATION: {"minutes": 30},
+            },
+            blocking=True,
+        )
+
+    assert err.value.translation_domain == DOMAIN
+    assert err.value.translation_key == translation_key
