@@ -66,6 +66,9 @@
   "services": {
     "get_queue": {
       "service": "mdi:tray-full"
+    },
+    "pause": {
+      "service": "mdi:timer-pause-outline"
     }
   }
 }
