@@ -288,8 +288,6 @@ rejected during setup, and a configured server that is downgraded raises a repai
 
 - SABnzbd leaves paused jobs out of the queue size, what is left, the time left and the queue count. The
   queue action returns them with their own sizes.
-- The disk space sensors refer to the folder for incomplete downloads, like those of the built-in
-  integration.
 - The speed limit is a percentage of the **Maximum line speed** in **Config → General** of SABnzbd. Without a
   maximum line speed, SABnzbd ignores the limit and shows a warning.
 - SABnzbd announces no stable ID: the ID in its SSDP announcement changes with its host name and IP
