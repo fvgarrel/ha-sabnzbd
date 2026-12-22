@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import timedelta
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
@@ -35,6 +36,7 @@ from . import setup_integration
 
 STATUS = "sensor.sabnzbd_sabnzbd_example_com_8080_status"
 SPEED = "sensor.sabnzbd_sabnzbd_example_com_8080_speed"
+TIME_LEFT = "sensor.sabnzbd_sabnzbd_example_com_8080_time_left"
 OVERALL_TOTAL = "sensor.sabnzbd_sabnzbd_example_com_8080_overall_total"
 
 
@@ -92,6 +94,46 @@ async def test_queue_sensor_update(
 
     assert hass.states.get(STATUS).state == "paused"
     assert float(hass.states.get(SPEED).state) == 0
+
+
+@pytest.mark.usefixtures("init_integration")
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        pytest.param(
+            {"status": DownloaderStatus.PAUSED, "speed": 0, "time_left": timedelta()},
+            STATE_UNKNOWN,
+            id="paused",
+        ),
+        pytest.param(
+            {
+                "status": DownloaderStatus.IDLE,
+                "speed": 0,
+                "size_left": 0,
+                "time_left": timedelta(),
+            },
+            "0.0",
+            id="done",
+        ),
+    ],
+)
+async def test_time_left_without_speed(
+    hass: HomeAssistant,
+    mock_sabnzbd: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    changes: dict[str, Any],
+    expected: str,
+) -> None:
+    """Test the time left is only 0 once nothing is left to download."""
+    mock_sabnzbd.queue.return_value = replace(
+        mock_sabnzbd.queue.return_value, **changes
+    )
+
+    freezer.tick(UPDATE_INTERVAL_QUEUE)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(TIME_LEFT).state == expected
 
 
 @pytest.mark.usefixtures("init_integration")
