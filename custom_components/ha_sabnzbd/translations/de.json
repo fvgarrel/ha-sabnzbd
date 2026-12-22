@@ -83,6 +83,19 @@
         "name": "Fortsetzen"
       }
     },
+    "event": {
+      "download": {
+        "name": "Download",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "completed": "Fertiggestellt",
+              "failed": "Fehlgeschlagen"
+            }
+          }
+        }
+      }
+    },
     "number": {
       "speed_limit": {
         "name": "Geschwindigkeitsbegrenzung"

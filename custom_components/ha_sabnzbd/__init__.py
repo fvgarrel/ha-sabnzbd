@@ -22,6 +22,7 @@ from .const import DOMAIN, ISSUE_UNSUPPORTED_VERSION
 from .coordinator import (
     SabnzbdConfigEntry,
     SabnzbdData,
+    SabnzbdHistoryCoordinator,
     SabnzbdQueueCoordinator,
     SabnzbdReleaseCoordinator,
     SabnzbdServerStatsCoordinator,
@@ -33,6 +34,7 @@ from .websocket_api import async_setup_websocket_api
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.EVENT,
     Platform.NUMBER,
     Platform.SENSOR,
     Platform.UPDATE,
@@ -55,15 +57,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: SabnzbdConfigEntry) -> N
     api = await _get_sabnzbd_api(hass, entry)
 
     queue_coordinator = SabnzbdQueueCoordinator(hass, entry, api)
+    history_coordinator = SabnzbdHistoryCoordinator(hass, entry, api)
     server_stats_coordinator = SabnzbdServerStatsCoordinator(hass, entry, api)
     release_coordinator = SabnzbdReleaseCoordinator(hass, entry, api)
 
     await queue_coordinator.async_config_entry_first_refresh()
+    await history_coordinator.async_config_entry_first_refresh()
     await server_stats_coordinator.async_config_entry_first_refresh()
     await release_coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = SabnzbdData(
         queue=queue_coordinator,
+        history=history_coordinator,
         server_stats=server_stats_coordinator,
         release=release_coordinator,
     )

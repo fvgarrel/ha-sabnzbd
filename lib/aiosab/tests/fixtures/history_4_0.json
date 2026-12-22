@@ -1,0 +1,133 @@
+{
+  "history": {
+    "total_size": "6.0 T",
+    "month_size": "112.4 G",
+    "week_size": "25.8 G",
+    "day_size": "4.1 G",
+    "slots": [
+      {
+        "completed": 1797449400,
+        "name": "Fedora.43.Workstation",
+        "nzb_name": "Fedora.43.Workstation.nzb",
+        "category": "software",
+        "pp": "D",
+        "script": "notify.py",
+        "report": "",
+        "url": "",
+        "status": "Extracting",
+        "nzo_id": "SABnzbd_nzo_pp0001",
+        "storage": "",
+        "path": "/downloads/incomplete/Fedora.43.Workstation",
+        "script_line": "",
+        "download_time": 312,
+        "postproc_time": 0,
+        "stage_log": [
+          {
+            "name": "Source",
+            "actions": [
+              "Fedora.43.Workstation.nzb"
+            ]
+          },
+          {
+            "name": "Download",
+            "actions": [
+              "Downloaded in 5 minutes 12 seconds at an average of 7.2 MB/s<br/>Age: 3d"
+            ]
+          }
+        ],
+        "downloaded": 2362232012,
+        "fail_message": "",
+        "url_info": "",
+        "bytes": 2362232012,
+        "password": null,
+        "size": "2.2 GB",
+        "action_line": "Unpacking: 03/10",
+        "loaded": true,
+        "retry": 0,
+        "script_log": ""
+      },
+      {
+        "completed": 1797448800,
+        "name": "Arch.2026.12.01.x86_64",
+        "nzb_name": "Arch.2026.12.01.x86_64.nzb",
+        "category": "software",
+        "pp": "D",
+        "script": "notify.py",
+        "report": "",
+        "url": "https://indexer.example.com/getnzb?id=41&apikey=secret",
+        "status": "Completed",
+        "nzo_id": "SABnzbd_nzo_h00003",
+        "storage": "/downloads/complete/software/Arch.2026.12.01.x86_64",
+        "path": "/downloads/incomplete/Arch.2026.12.01.x86_64",
+        "script_line": "Notification sent",
+        "download_time": 95,
+        "postproc_time": 21,
+        "stage_log": [
+          {
+            "name": "Repair",
+            "actions": [
+              "[Arch.2026.12.01.x86_64] Quick Check OK"
+            ]
+          },
+          {
+            "name": "Unpack",
+            "actions": [
+              "[Arch.2026.12.01.x86_64] Unpacked 1 files/folders in 12 seconds"
+            ]
+          }
+        ],
+        "downloaded": 1288490189,
+        "fail_message": "",
+        "url_info": "",
+        "bytes": 1288490189,
+        "md5sum": "5acf7178471392e6e85278e047239778",
+        "password": "hunter2",
+        "size": "1.2 GB",
+        "action_line": "",
+        "loaded": false,
+        "retry": 0,
+        "script_log": "",
+        "completeness": null,
+        "meta": null,
+        "series": "",
+        "id": 2
+      },
+      {
+        "completed": 1797448500,
+        "name": "Slackware.15.0",
+        "nzb_name": null,
+        "category": null,
+        "pp": null,
+        "script": null,
+        "report": null,
+        "url": null,
+        "status": "Failed",
+        "nzo_id": "SABnzbd_nzo_h00001",
+        "storage": null,
+        "path": "/downloads/incomplete/Slackware.15.0",
+        "script_line": null,
+        "download_time": null,
+        "postproc_time": null,
+        "stage_log": [],
+        "downloaded": null,
+        "fail_message": null,
+        "url_info": null,
+        "bytes": null,
+        "md5sum": null,
+        "password": null,
+        "size": "",
+        "action_line": "",
+        "loaded": false,
+        "retry": 1,
+        "script_log": "",
+        "completeness": null,
+        "meta": null,
+        "series": "",
+        "id": 1
+      }
+    ],
+    "noofslots": 3,
+    "last_history_update": 9,
+    "version": "4.0.3"
+  }
+}

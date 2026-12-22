@@ -24,7 +24,16 @@ from .exceptions import (
     SabnzbdResponseError,
     SabnzbdUnsupportedVersionError,
 )
-from .models import FullStatus, JobPriority, JobStatus, Queue, ServerStats, parse_model
+from .models import (
+    FullStatus,
+    History,
+    HistoryStatus,
+    JobPriority,
+    JobStatus,
+    Queue,
+    ServerStats,
+    parse_model,
+)
 
 _LOGGER = logging.getLogger(__package__)
 
@@ -295,6 +304,41 @@ class SabnzbdClient:
             },
         )
         return parse_model(Queue, _member(data, "queue"))
+
+    async def history(
+        self,
+        *,
+        limit: int | None = None,
+        statuses: Sequence[HistoryStatus] = (),
+        last_update: int | None = None,
+    ) -> History | None:
+        """Return the finished jobs and those in post-processing.
+
+        Without a limit, SABnzbd returns as many jobs as its option
+        history_limit allows, 10 by default. statuses returns only the jobs
+        that have one of them; SABnzbd 4.0 ignores it and returns all.
+
+        With last_update from an earlier History, the result is None if the
+        history has not changed since.
+        """
+        if limit is not None and limit < 1:
+            msg = f"limit must be at least 1, got {limit}"
+            raise ValueError(msg)
+        if HistoryStatus.UNKNOWN in statuses:
+            msg = "Cannot filter by an unknown status"
+            raise ValueError(msg)
+        data = _member(
+            await self._call(
+                "history",
+                {
+                    "limit": limit,
+                    "status": [str(status) for status in statuses] or None,
+                    "last_history_update": last_update,
+                },
+            ),
+            "history",
+        )
+        return None if data is False else parse_model(History, data)
 
     async def server_stats(self) -> ServerStats:
         """Return the bytes downloaded from the news servers."""

@@ -1,0 +1,203 @@
+{
+  "history": {
+    "total_size": "6.0 T",
+    "month_size": "112.4 G",
+    "week_size": "25.8 G",
+    "day_size": "4.1 G",
+    "slots": [
+      {
+        "completed": 1797449400,
+        "name": "Mint.22.Cinnamon",
+        "nzb_name": "Mint.22.Cinnamon.nzb",
+        "category": "*",
+        "pp": "D",
+        "script": "None",
+        "report": "",
+        "url": "",
+        "status": "Queued",
+        "nzo_id": "SABnzbd_nzo_pp0002",
+        "storage": "",
+        "path": "/downloads/incomplete/Mint.22.Cinnamon",
+        "script_line": "",
+        "download_time": 290,
+        "postproc_time": 0,
+        "stage_log": [],
+        "downloaded": 2040109465,
+        "fail_message": "",
+        "url_info": "",
+        "bytes": 2040109465,
+        "md5sum": "",
+        "password": null,
+        "duplicate_key": null,
+        "archive": false,
+        "time_added": 1797447000,
+        "size": "1.9 GB",
+        "action_line": "",
+        "loaded": false,
+        "retry": false
+      },
+      {
+        "completed": 1797449400,
+        "name": "Fedora.43.Workstation",
+        "nzb_name": "Fedora.43.Workstation.nzb",
+        "category": "software",
+        "pp": "D",
+        "script": "notify.py",
+        "report": "",
+        "url": "",
+        "status": "Extracting",
+        "nzo_id": "SABnzbd_nzo_pp0001",
+        "storage": "",
+        "path": "/downloads/incomplete/Fedora.43.Workstation",
+        "script_line": "",
+        "download_time": 312,
+        "postproc_time": 0,
+        "stage_log": [
+          {
+            "name": "Source",
+            "actions": [
+              "Fedora.43.Workstation.nzb"
+            ]
+          },
+          {
+            "name": "Download",
+            "actions": [
+              "Downloaded in 5 minutes 12 seconds at an average of 7.2 MB/s<br/>Age: 3d"
+            ]
+          }
+        ],
+        "downloaded": 2362232012,
+        "fail_message": "",
+        "url_info": "",
+        "bytes": 2362232012,
+        "md5sum": "",
+        "password": null,
+        "duplicate_key": null,
+        "archive": false,
+        "time_added": 1797447000,
+        "size": "2.2 GB",
+        "action_line": "Unpacking: 03/10",
+        "loaded": true,
+        "retry": false
+      },
+      {
+        "completed": 1797448800,
+        "name": "Arch.2026.12.01.x86_64",
+        "nzb_name": "Arch.2026.12.01.x86_64.nzb",
+        "category": "software",
+        "pp": "D",
+        "script": "notify.py",
+        "report": "",
+        "url": "https://indexer.example.com/getnzb?id=41&apikey=secret",
+        "status": "Completed",
+        "nzo_id": "SABnzbd_nzo_h00003",
+        "storage": "/downloads/complete/software/Arch.2026.12.01.x86_64",
+        "path": "/downloads/incomplete/Arch.2026.12.01.x86_64",
+        "script_line": "Notification sent",
+        "download_time": 95,
+        "postproc_time": 21,
+        "stage_log": [
+          {
+            "name": "Repair",
+            "actions": [
+              "[Arch.2026.12.01.x86_64] Quick Check OK"
+            ]
+          },
+          {
+            "name": "Unpack",
+            "actions": [
+              "[Arch.2026.12.01.x86_64] Unpacked 1 files/folders in 12 seconds"
+            ]
+          }
+        ],
+        "downloaded": 1288490189,
+        "fail_message": "",
+        "url_info": "",
+        "bytes": 1288490189,
+        "md5sum": "5acf7178471392e6e85278e047239778",
+        "password": "hunter2",
+        "duplicate_key": null,
+        "archive": false,
+        "time_added": 1797447000,
+        "size": "1.2 GB",
+        "action_line": "",
+        "loaded": false,
+        "retry": false
+      },
+      {
+        "completed": 1797448620,
+        "name": "Trying to fetch NZB from https://indexer.example.com/getnzb?id=42&apikey=secret",
+        "nzb_name": "Trying to fetch NZB from https://indexer.example.com/getnzb?id=42&apikey=secret",
+        "category": "*",
+        "pp": "D",
+        "script": "None",
+        "report": "future",
+        "url": "https://indexer.example.com/getnzb?id=42&apikey=secret",
+        "status": "Failed",
+        "nzo_id": "SABnzbd_nzo_h00002",
+        "storage": "",
+        "path": "",
+        "script_line": "",
+        "download_time": 0,
+        "postproc_time": 0,
+        "stage_log": [
+          {
+            "name": "Source",
+            "actions": [
+              "https://indexer.example.com/getnzb?id=42&apikey=secret",
+              "URL Fetching failed; File not on server"
+            ]
+          }
+        ],
+        "downloaded": 0,
+        "fail_message": "URL Fetching failed; File not on server",
+        "url_info": "",
+        "bytes": 0,
+        "md5sum": "",
+        "password": null,
+        "duplicate_key": null,
+        "archive": false,
+        "time_added": 1797447000,
+        "size": "0 B",
+        "action_line": "",
+        "loaded": false,
+        "retry": true
+      },
+      {
+        "completed": 1797448500,
+        "name": "Slackware.15.0",
+        "nzb_name": "Slackware.15.0.nzb",
+        "category": "*",
+        "pp": "U",
+        "script": "None",
+        "report": "",
+        "url": "",
+        "status": "Failed",
+        "nzo_id": "SABnzbd_nzo_h00001",
+        "storage": "",
+        "path": "/downloads/incomplete/Slackware.15.0",
+        "script_line": "",
+        "download_time": 40,
+        "postproc_time": 0,
+        "stage_log": [],
+        "downloaded": 104857600,
+        "fail_message": "Aborted, cannot be completed - https://sabnzbd.org/not-complete",
+        "url_info": "",
+        "bytes": 104857600,
+        "md5sum": "",
+        "password": null,
+        "duplicate_key": null,
+        "archive": false,
+        "time_added": 1797447000,
+        "size": "100.0 MB",
+        "action_line": "",
+        "loaded": false,
+        "retry": true
+      }
+    ],
+    "ppslots": 2,
+    "noofslots": 57,
+    "last_history_update": 128,
+    "version": "5.2.0"
+  }
+}

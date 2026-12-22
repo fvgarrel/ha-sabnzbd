@@ -1,6 +1,7 @@
 """Tests for the SABnzbd client."""
 
 from datetime import UTC, datetime, timedelta
+import traceback
 from typing import Any
 
 import aiohttp
@@ -8,6 +9,10 @@ from aiosab import (
     AccessDenial,
     DownloaderStatus,
     FullStatus,
+    History,
+    HistoryJob,
+    HistoryStage,
+    HistoryStatus,
     JobPriority,
     JobStatus,
     PostProcessing,
@@ -560,6 +565,207 @@ async def test_queue_invalid_response(
 
     with pytest.raises(SabnzbdResponseError):
         await client.queue()
+
+
+async def test_history(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """history() returns the finished jobs and those in post-processing."""
+    sabnzbd.reply("history", load_fixture("history.json"))
+
+    history = await client.history()
+
+    assert sabnzbd.requests[0].query == {
+        "mode": "history",
+        "output": "json",
+        "apikey": API_KEY,
+    }
+    assert isinstance(history, History)
+    assert history.version == "5.2.0"
+    assert history.last_update == 128
+    assert history.matched_jobs == 57
+    assert history.post_processing_jobs == 2
+    assert [job.status for job in history.jobs] == [
+        HistoryStatus.QUEUED,
+        HistoryStatus.EXTRACTING,
+        HistoryStatus.COMPLETED,
+        HistoryStatus.FAILED,
+        HistoryStatus.FAILED,
+    ]
+    assert [job.active for job in history.jobs] == [False, True, False, False, False]
+    assert history.jobs[1].action == "Unpacking: 03/10"
+    assert history.jobs[1].storage is None
+    assert history.jobs[2] == HistoryJob(
+        nzo_id="SABnzbd_nzo_h00003",
+        name="Arch.2026.12.01.x86_64",
+        nzb_name="Arch.2026.12.01.x86_64.nzb",
+        status=HistoryStatus.COMPLETED,
+        category="software",
+        script="notify.py",
+        script_line="Notification sent",
+        post_processing=PostProcessing.DELETE,
+        active=False,
+        action=None,
+        completed=datetime(2026, 12, 16, 19, 20, tzinfo=UTC),
+        size=1288490189,
+        download_time=95,
+        post_processing_time=21,
+        fail_message=None,
+        storage="/downloads/complete/software/Arch.2026.12.01.x86_64",
+        path="/downloads/incomplete/Arch.2026.12.01.x86_64",
+        url="https://indexer.example.com/getnzb?id=41&apikey=secret",
+        url_info=None,
+        url_fetch=False,
+        password="hunter2",
+        md5sum="5acf7178471392e6e85278e047239778",
+        can_retry=False,
+        stages=[
+            HistoryStage(
+                name="Repair", actions=["[Arch.2026.12.01.x86_64] Quick Check OK"]
+            ),
+            HistoryStage(
+                name="Unpack",
+                actions=[
+                    "[Arch.2026.12.01.x86_64] Unpacked 1 files/folders in 12 seconds"
+                ],
+            ),
+        ],
+        duplicate_key=None,
+        archived=False,
+        time_added=datetime(2026, 12, 16, 18, 50, tzinfo=UTC),
+    )
+    # A job whose NZB could not be fetched.
+    assert history.jobs[3].url_fetch
+    assert history.jobs[3].category is None
+    assert history.jobs[3].fail_message == "URL Fetching failed; File not on server"
+    assert history.jobs[4].post_processing is PostProcessing.UNPACK
+    assert history.jobs[4].can_retry
+    # Neither the password nor the key of the indexer end up in logs.
+    assert "hunter2" not in repr(history.jobs[2])
+    assert "secret" not in repr(history.jobs[2])
+
+
+async def test_history_sabnzbd_4_0(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """The history of SABnzbd 4.0 is read too, with jobs of older versions."""
+    sabnzbd.reply("history", load_fixture("history_4_0.json"))
+
+    history = await client.history()
+
+    assert history is not None
+    assert history.version == "4.0.3"
+    assert history.post_processing_jobs is None
+    assert [job.active for job in history.jobs] == [True, False, False]
+    # A job in post-processing has no checksum yet.
+    assert history.jobs[0].md5sum is None
+    assert history.jobs[1].md5sum == "5acf7178471392e6e85278e047239778"
+    assert history.jobs[1].time_added is None
+    assert not history.jobs[1].archived
+    # Versions before 4.0 did not save every field.
+    old = history.jobs[2]
+    assert old.status is HistoryStatus.FAILED
+    assert old.post_processing is PostProcessing.UNKNOWN
+    assert (old.size, old.download_time, old.post_processing_time) == (0, 0, 0)
+    assert old.category is None
+    assert old.url is None
+    assert old.fail_message is None
+    assert old.can_retry
+
+
+async def test_history_arguments(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """history() sends the limit, the statuses and the last update."""
+    sabnzbd.reply("history", load_fixture("history.json"))
+
+    await client.history(
+        limit=5,
+        statuses=[HistoryStatus.COMPLETED, HistoryStatus.FAILED],
+        last_update=127,
+    )
+
+    assert sabnzbd.requests[0].query == {
+        "mode": "history",
+        "output": "json",
+        "apikey": API_KEY,
+        "limit": "5",
+        "status": "Completed,Failed",
+        "last_history_update": "127",
+    }
+
+
+async def test_history_unchanged(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """history() returns None if nothing changed since the last update."""
+    sabnzbd.reply("history", {"history": False})
+
+    assert await client.history(last_update=128) is None
+
+
+async def test_history_invalid_job(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """The error of an unexpected job names the field, but not the values."""
+    data = load_fixture("history.json")
+    del data["history"]["slots"][2]["nzo_id"]
+    sabnzbd.reply("history", data)
+
+    with pytest.raises(SabnzbdResponseError) as missing:
+        await client.history()
+
+    assert (
+        str(missing.value) == "Unexpected response for History: jobs.nzo_id is missing"
+    )
+
+    data = load_fixture("history.json")
+    data["history"]["slots"][2]["bytes"] = "many"
+    sabnzbd.reply("history", data)
+
+    with pytest.raises(SabnzbdResponseError) as invalid:
+        await client.history()
+
+    assert str(invalid.value) == (
+        "Unexpected response for History: jobs.size is invalid, got str"
+    )
+    # The errors behind it have the values, such as passwords and API keys.
+    for err in (missing, invalid):
+        text = "".join(traceback.format_exception(err.value))
+        assert "hunter2" not in text
+        assert "secret" not in text
+
+
+async def test_history_unknown_status(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd
+) -> None:
+    """A status of a newer SABnzbd version is unknown."""
+    data = load_fixture("history.json")
+    data["history"]["slots"][0]["status"] = "Polishing"
+    sabnzbd.reply("history", data)
+
+    history = await client.history()
+
+    assert history is not None
+    assert history.jobs[0].status is HistoryStatus.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"limit": 0}, "limit"),
+        ({"statuses": [HistoryStatus.UNKNOWN]}, "unknown status"),
+    ],
+)
+async def test_history_invalid_arguments(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, kwargs: dict[str, Any], message: str
+) -> None:
+    """Invalid arguments are rejected without a request."""
+    with pytest.raises(ValueError, match=message):
+        await client.history(**kwargs)
+
+    assert not sabnzbd.requests
+
+
+@pytest.mark.parametrize("payload", [{}, {"history": []}, {"history": {}}])
+async def test_history_unexpected(
+    client: SabnzbdClient, sabnzbd: MockSabnzbd, payload: Any
+) -> None:
+    """An unexpected history raises a response error."""
+    sabnzbd.reply("history", payload)
+
+    with pytest.raises(SabnzbdResponseError):
+        await client.history()
 
 
 async def test_server_stats(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
