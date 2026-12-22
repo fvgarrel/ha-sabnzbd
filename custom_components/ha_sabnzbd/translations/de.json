@@ -196,6 +196,20 @@
         }
       },
       "name": "Warteschlange abrufen"
+    },
+    "pause": {
+      "description": "Pausiert die Downloads eines SABnzbd-Servers für eine bestimmte Zeit. Danach werden sie von selbst fortgesetzt.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Der SABnzbd-Server, der pausiert wird.",
+          "name": "SABnzbd-Server"
+        },
+        "duration": {
+          "description": "Wie lange pausiert wird, in ganzen Minuten.",
+          "name": "Dauer"
+        }
+      },
+      "name": "Für eine bestimmte Zeit pausieren"
     }
   }
 }

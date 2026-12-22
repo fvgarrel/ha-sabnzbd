@@ -196,6 +196,20 @@
         }
       },
       "name": "Get queue"
+    },
+    "pause": {
+      "description": "Pauses the downloads of a SABnzbd server for a time. They resume on their own afterwards.",
+      "fields": {
+        "config_entry_id": {
+          "description": "The SABnzbd server to pause.",
+          "name": "SABnzbd server"
+        },
+        "duration": {
+          "description": "How long to pause, in whole minutes.",
+          "name": "Duration"
+        }
+      },
+      "name": "Pause for a time"
     }
   }
 }
