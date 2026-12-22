@@ -259,9 +259,9 @@ actions:
 
 The integration brings a dashboard card that shows the queue: the state and speed of SABnzbd, the progress of
 the whole queue and of each job, with what is downloaded, the size, the category and the time left. Jobs that
-are downloaded stay at the top of the list until their post-processing is done, with its current step:
-checking, repairing, unpacking, moving or running your script. A button pauses or resumes SABnzbd. The card follows the light and dark theme of Home Assistant and speaks English and
-German.
+are downloaded stay at the top of the list until their post-processing is done, with its current step: checking,
+repairing, unpacking, moving or running your script. A button pauses or resumes SABnzbd. The card follows the
+light and dark theme of Home Assistant and speaks English and German.
 
 The integration loads the card in the frontend, so no dashboard resource is needed. Add it with
 **Add card** and search for **SABnzbd queue**, or in YAML:
