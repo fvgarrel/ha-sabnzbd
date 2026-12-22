@@ -51,7 +51,8 @@ a bridge network is usually not discovered; add it by its address.
 | Entity | Description |
 | --- | --- |
 | Status, Speed (sensors) | State of the downloader and the current download speed |
-| Queue, Left to download, Time left, Queue count (sensors) | Size of the queue, what is left of it, and its number of jobs |
+| Queue, Left to download, Queue count (sensors) | Size of the jobs in the queue, what is left of them, and their number |
+| Time left (sensor) | Time until the queue is downloaded at the current speed |
 | Daily, Weekly, Monthly and Overall total (sensors) | Downloaded amount; only the overall total is enabled by default |
 | Free and Total disk space (sensors) | Disk of the completed and of the temporary download folder |
 | Warnings (binary sensor) | On while SABnzbd shows warnings or errors |
@@ -62,18 +63,23 @@ a bridge network is usually not discovered; add it by its address.
 
 ## Actions
 
-All actions take the SABnzbd server as `config_entry_id`. The action editor lists the servers and describes all
-fields.
+All actions need the SABnzbd server as `config_entry_id`, which you pick from a list in the action editor.
 
-| Action | Fields | Description |
-| --- | --- | --- |
-| `ha_sabnzbd.get_queue` | `limit` (optional) | Returns the jobs in the queue with their status, progress, sizes in bytes and time left in seconds |
-| `ha_sabnzbd.add_nzb` | `url`, `name`, `category`, `priority` (all but `url` optional) | Adds an NZB that SABnzbd fetches from the URL, and returns the `id` of the job |
-| `ha_sabnzbd.pause` | `duration` | Pauses the downloads for whole minutes; SABnzbd resumes them on its own |
+| Action or field | Description |
+| --- | --- |
+| **`ha_sabnzbd.get_queue`** | Returns the jobs in the queue with their progress |
+| `limit` | Optional. Maximum number of jobs, from the top of the queue; all by default |
+| **`ha_sabnzbd.add_nzb`** | Adds an NZB that SABnzbd fetches from a URL, and returns the `id` of the job |
+| `url` | The `http` or `https` address of the NZB, which SABnzbd must be able to reach |
+| `name` | Optional. Name of the job; by default, it is named after the NZB |
+| `category` | Optional. A category of SABnzbd; the default category if it is missing or does not exist |
+| `priority` | Optional. `force` (downloads even while paused), `high`, `normal` or `low`; by default, the one of the category |
+| **`ha_sabnzbd.pause`** | Pauses the downloads for a time, after which SABnzbd resumes them on its own |
+| `duration` | How long to pause, in whole minutes, such as `"00:30:00"` |
 
 `get_queue` returns `status`, `speed`, `size`, `size_left`, `time_left`, `total_jobs` and `jobs`. Each job has `id`,
 `name`, `position`, `status`, `priority`, `category`, `labels`, `progress` in percent, `size`, `size_left`,
-`time_left` and `added`.
+`time_left` and `added`. Sizes are in bytes, the speed in bytes per second and times left in seconds.
 
 If SABnzbd cannot fetch an added NZB, the action does not fail, but the **Download** event fires with `failed`.
 
@@ -90,9 +96,11 @@ title: Downloads # SABnzbd by default
 max_jobs: 5 # 1 to 50, 5 by default
 ```
 
-## Example
+## Examples
 
-Send a notification for each download. Change the entity ID to the one of your **Download** event:
+Change the entity IDs, and the ID of the config entry, to yours.
+
+Send a notification for each download:
 
 ```yaml
 triggers:
@@ -113,6 +121,34 @@ actions:
 # Several downloads can finish at the same time.
 mode: queued
 max: 50
+```
+
+Limit the speed to 30 % when your working day starts:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "08:00:00"
+actions:
+  - action: number.set_value
+    target:
+      entity_id: number.sabnzbd_nas_local_8080_speed_limit
+    data:
+      value: 30
+```
+
+Pause the downloads for two hours when you start a movie:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: media_player.tv
+    to: playing
+actions:
+  - action: ha_sabnzbd.pause
+    data:
+      config_entry_id: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
+      duration: "02:00:00"
 ```
 
 ## Data updates
@@ -136,12 +172,12 @@ release check every hour. While a queue card is visible, it gets the queue every
 
 | Problem | Solution |
 | --- | --- |
-| Cannot connect | Check the address and port in a browser. |
-| Invalid SSL certificate | Turn off **Verify SSL certificate** for a self-signed certificate. |
-| Invalid API key | Copy the **API Key**, not the **NZB Key**, from **Config → General → Security**. |
-| Access denied: hostname verification failed | Add the host name to `host_whitelist` in **Config → Specials**, or use the IP address. |
-| Access denied: external internet access | Allow **Full API** under **External internet access** in **Config → General**, or add the network of Home Assistant to `local_ranges` in **Config → Specials**. |
-| Configuration locked | Turn off `config_lock` in the `sabnzbd.ini`. |
+| Cannot connect to SABnzbd | Check the address and port in a browser. |
+| The SSL certificate of SABnzbd is not valid | Turn off **Verify SSL certificate** for a self-signed certificate. |
+| Invalid API key, or this is the NZB key | Copy the **API Key**, not the **NZB Key**, from **Config → General → Security**. |
+| SABnzbd does not accept the host name in the URL | Add the host name to `host_whitelist` in **Config → Special**, or use the IP address. |
+| SABnzbd denied access because it treats Home Assistant as a system outside the local network | Set **External internet access** in **Config → General → Security** to **Full API**, or add the network of Home Assistant to `local_ranges` in **Config → Special**. |
+| The configuration of SABnzbd is locked | Set `config_lock` to `0` in the `sabnzbd.ini`. |
 | Unsupported SABnzbd version | Update SABnzbd to 4.0 or newer, then reload the entry. |
 
 For anything else, enable debug logging on the entry, reproduce the problem and open an
