@@ -106,3 +106,10 @@ class SabnzbdConfigLockedError(SabnzbdApiError):
 
     The config_lock option in sabnzbd.ini locks it.
     """
+
+
+class SabnzbdNzbRejectedError(SabnzbdApiError):
+    """SABnzbd did not add an NZB, which it does without a reason.
+
+    For example, because its options discard duplicates.
+    """

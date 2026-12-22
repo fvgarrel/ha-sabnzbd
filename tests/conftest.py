@@ -70,6 +70,7 @@ def mock_sabnzbd(
         mock_full_status_data["status"]
     )
     sabnzbd.release_check_enabled.return_value = True
+    sabnzbd.add_url.return_value = "SABnzbd_nzo_kyt1f0"
     sabnzbd.pause.return_value = None
     sabnzbd.resume.return_value = None
     sabnzbd.set_speed_limit.return_value = None

@@ -172,6 +172,9 @@
     "nzb_key": {
       "message": "Der Schlüssel ist der NZB-Schlüssel von SABnzbd, der nur das Hinzufügen von NZB-Dateien erlaubt. Der API-Schlüssel wird benötigt."
     },
+    "nzb_rejected": {
+      "message": "SABnzbd hat die NZB nicht hinzugefügt, zum Beispiel weil es Duplikate verwirft."
+    },
     "unknown": {
       "message": "Unerwartete Antwort von SABnzbd."
     },
@@ -185,7 +188,43 @@
       "title": "Nicht unterstützte SABnzbd-Version"
     }
   },
+  "selector": {
+    "priority": {
+      "options": {
+        "force": "Erzwingen",
+        "high": "Hoch",
+        "low": "Niedrig",
+        "normal": "Normal"
+      }
+    }
+  },
   "services": {
+    "add_nzb": {
+      "description": "Fügt der Warteschlange eines SABnzbd-Servers eine NZB hinzu, die er von einer URL abruft.",
+      "fields": {
+        "category": {
+          "description": "Name einer Kategorie von SABnzbd. Ohne Angabe, oder wenn es sie nicht gibt, wird die Standardkategorie verwendet.",
+          "name": "Kategorie"
+        },
+        "config_entry_id": {
+          "description": "Der SABnzbd-Server, dem die NZB hinzugefügt wird.",
+          "name": "SABnzbd-Server"
+        },
+        "name": {
+          "description": "Name des Auftrags. Ohne Angabe wird der Auftrag nach der NZB benannt.",
+          "name": "Name"
+        },
+        "priority": {
+          "description": "Priorität des Auftrags. Ohne Angabe gilt die Priorität der Kategorie. Aufträge mit der Priorität „Erzwingen“ laden auch herunter, während SABnzbd pausiert ist.",
+          "name": "Priorität"
+        },
+        "url": {
+          "description": "Die http- oder https-Adresse der NZB. SABnzbd muss sie erreichen können.",
+          "name": "URL"
+        }
+      },
+      "name": "NZB hinzufügen"
+    },
     "get_queue": {
       "description": "Ruft die Aufträge in der Warteschlange eines SABnzbd-Servers mit ihrem Fortschritt ab.",
       "fields": {

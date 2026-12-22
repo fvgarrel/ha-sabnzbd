@@ -64,6 +64,9 @@
     }
   },
   "services": {
+    "add_nzb": {
+      "service": "mdi:tray-plus"
+    },
     "get_queue": {
       "service": "mdi:tray-full"
     },
