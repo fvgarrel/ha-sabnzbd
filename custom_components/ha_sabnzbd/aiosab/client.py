@@ -7,7 +7,7 @@ import ipaddress
 import logging
 import re
 from types import TracebackType
-from typing import Any, Self, override
+from typing import Any, Self, overload, override
 
 import aiohttp
 from yarl import URL
@@ -304,6 +304,24 @@ class SabnzbdClient:
         )
         return parse_model(Queue, _member(data, "queue"))
 
+    @overload
+    async def history(
+        self,
+        *,
+        limit: int | None = None,
+        statuses: Sequence[HistoryStatus] = (),
+        last_update: None = None,
+    ) -> History: ...
+
+    @overload
+    async def history(
+        self,
+        *,
+        limit: int | None = None,
+        statuses: Sequence[HistoryStatus] = (),
+        last_update: int,
+    ) -> History | None: ...
+
     async def history(
         self,
         *,
@@ -337,7 +355,9 @@ class SabnzbdClient:
             ),
             "history",
         )
-        return None if data is False else parse_model(History, data)
+        if data is False and last_update is not None:
+            return None
+        return parse_model(History, data)
 
     async def server_stats(self) -> ServerStats:
         """Return the bytes downloaded from the news servers."""

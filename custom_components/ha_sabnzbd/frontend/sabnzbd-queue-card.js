@@ -1,5 +1,6 @@
 /**
- * Dashboard card that shows the queue of SABnzbd with the progress of each job.
+ * Dashboard card that shows the queue of SABnzbd with the progress of each job,
+ * and the downloaded jobs that are in post-processing.
  *
  * While it is visible, it subscribes to the queue with the websocket command
  * ha_sabnzbd/queue/subscribe, which sends the queue every few seconds. It
@@ -22,10 +23,11 @@ const GIB = 1024 ** 3;
 const STRINGS = {
   "en": {
     "name": "SABnzbd queue",
-    "description": "The queue of SABnzbd with the progress of each job.",
+    "description": "The queue of SABnzbd with the progress of each job and the post-processing.",
     "status_downloading": "Downloading",
     "status_paused": "Paused",
     "status_idle": "Idle",
+    "status_processing": "Post-processing",
     "status_unknown": "Unknown",
     "job_downloading": "Downloading",
     "job_waiting": "Queued",
@@ -35,6 +37,15 @@ const STRINGS = {
     "job_checking": "Checking",
     "job_propagating": "Waiting for propagation",
     "job_unknown": "Unknown",
+    "step_queued": "Waiting for post-processing",
+    "step_quickcheck": "Quick check",
+    "step_verifying": "Verifying",
+    "step_repairing": "Repairing",
+    "step_fetching": "Fetching repair data",
+    "step_extracting": "Unpacking",
+    "step_moving": "Moving",
+    "step_running": "Running script",
+    "step_unknown": "Post-processing",
     "priority_force": "Force",
     "priority_repair": "Repair",
     "priority_high": "High",
@@ -58,10 +69,11 @@ const STRINGS = {
   },
   "de": {
     "name": "SABnzbd-Warteschlange",
-    "description": "Die Warteschlange von SABnzbd mit dem Fortschritt jedes Auftrags.",
+    "description": "Die Warteschlange von SABnzbd mit dem Fortschritt jedes Auftrags und der Nachbearbeitung.",
     "status_downloading": "Lädt herunter",
     "status_paused": "Pausiert",
     "status_idle": "Untätig",
+    "status_processing": "Nachbearbeitung",
     "status_unknown": "Unbekannt",
     "job_downloading": "Lädt herunter",
     "job_waiting": "Wartet",
@@ -71,6 +83,15 @@ const STRINGS = {
     "job_checking": "Prüft",
     "job_propagating": "Wartet auf Verbreitung",
     "job_unknown": "Unbekannt",
+    "step_queued": "Wartet auf Nachbearbeitung",
+    "step_quickcheck": "Schnelle Überprüfung",
+    "step_verifying": "Wird überprüft",
+    "step_repairing": "Wird repariert",
+    "step_fetching": "Lädt Reparaturdaten",
+    "step_extracting": "Wird entpackt",
+    "step_moving": "Wird verschoben",
+    "step_running": "Skript läuft",
+    "step_unknown": "Nachbearbeitung",
     "priority_force": "Erzwingen",
     "priority_repair": "Reparatur",
     "priority_high": "Hoch",
@@ -98,6 +119,7 @@ const QUEUE_ICONS = {
   downloading: "mdi:download",
   paused: "mdi:pause",
   idle: "mdi:check",
+  processing: "mdi:package-variant",
   unknown: "mdi:help",
 };
 
@@ -110,6 +132,19 @@ const JOB_ICONS = {
   checking: "mdi:magnify",
   propagating: "mdi:timer-sand",
   unknown: "mdi:help",
+};
+
+// The steps of the post-processing.
+const STEP_ICONS = {
+  queued: "mdi:clock-outline",
+  quickcheck: "mdi:magnify",
+  verifying: "mdi:magnify",
+  repairing: "mdi:wrench-outline",
+  fetching: "mdi:wrench-clock-outline",
+  extracting: "mdi:package-variant",
+  moving: "mdi:folder-move-outline",
+  running: "mdi:script-text-play-outline",
+  unknown: "mdi:cog-outline",
 };
 
 // The priorities that get a chip; normal has none.
@@ -191,8 +226,13 @@ class Formatter {
     const unit = total >= GIB ? "GiB" : "MiB";
     return localize(this._hass, "progress", {
       done: this.sizeValue(done, unit),
-      total: `${this.sizeValue(total, unit)} ${unit}`,
+      total: this.size(total),
     });
+  }
+
+  size(bytes) {
+    const unit = bytes >= GIB ? "GiB" : "MiB";
+    return `${this.sizeValue(bytes, unit)} ${unit}`;
   }
 
   percent(value) {
@@ -324,7 +364,7 @@ const STYLE = `
     background: color-mix(in srgb, var(--color) 20%, transparent);
     transition: color 0.3s, background-color 0.3s;
   }
-  .badge.downloading { --color: var(--sab-active-color); }
+  .badge.downloading, .badge.processing { --color: var(--sab-active-color); }
   .badge.paused { --color: var(--sab-paused-color); }
   .badge.idle { --color: var(--sab-idle-color); }
   .badge ha-icon { --mdc-icon-size: 20px; }
@@ -608,8 +648,9 @@ class SabnzbdQueueCard extends HTMLElement {
 
   getCardSize() {
     // The header and the summary take about two rows, each job a bit more than one.
-    const jobs = Math.min(this._queue?.jobs?.length ?? 1, this._maxJobs);
-    const footer = (this._queue?.total_jobs ?? 0) > this._maxJobs ? 1 : 0;
+    const total = this._queue ? this._queue.total_jobs + this._queue.total_post_processing : 1;
+    const jobs = Math.min(total, this._maxJobs);
+    const footer = total > this._maxJobs ? 1 : 0;
     return 2 + Math.ceil(jobs * 1.3) + footer;
   }
 
@@ -771,7 +812,11 @@ class SabnzbdQueueCard extends HTMLElement {
     const hass = this._hass;
     const format = this._format;
     const queue = this._queue;
-    const status = queue && QUEUE_ICONS[queue.status] ? queue.status : "unknown";
+    let status = queue && QUEUE_ICONS[queue.status] ? queue.status : "unknown";
+    // SABnzbd is idle once everything is downloaded, also during the post-processing.
+    if (status === "idle" && queue.total_post_processing > 0) {
+      status = "processing";
+    }
 
     this._title.textContent = this._config.title || "SABnzbd";
     this._badge.className = `badge ${this._unavailable ? "" : status}`;
@@ -823,15 +868,19 @@ class SabnzbdQueueCard extends HTMLElement {
           : "";
     }
 
-    // The list folds out once the queue has more jobs than the card shows.
-    const canExpand = queue.total_jobs > this._maxJobs;
+    // The list folds out once there are more jobs than the card shows.
+    const total = queue.total_post_processing + queue.total_jobs;
+    const canExpand = total > this._maxJobs;
     if (!canExpand && this._expanded) {
       this._expanded = false;
       this._subscribe();
     }
     // Folded in, the card shows its jobs at once, before the smaller queue arrives.
-    const jobs = this._expanded ? queue.jobs : queue.jobs.slice(0, this._maxJobs);
-    this._renderJobs(jobs);
+    const limit = this._expanded ? EXPANDED_MAX_JOBS : this._maxJobs;
+    const processing = queue.post_processing.slice(0, limit);
+    const jobs = queue.jobs.slice(0, limit - processing.length);
+    const shown = processing.length + jobs.length;
+    this._renderJobs(processing, jobs);
     this._jobs.setAttribute("aria-label", localize(hass, "jobs"));
     this._jobs.classList.toggle("expanded", this._expanded);
     // The folded-out list scrolls, so it takes the focus for the keyboard.
@@ -840,12 +889,12 @@ class SabnzbdQueueCard extends HTMLElement {
     } else {
       this._jobs.removeAttribute("tabindex");
     }
-    this._empty.hidden = jobs.length > 0;
+    this._empty.hidden = shown > 0;
     this._emptyText.textContent = localize(hass, "empty");
     this._footer.hidden = !canExpand;
     this._toggleButton.textContent = this._expanded
       ? localize(hass, "show_less")
-      : localize(hass, "show_more", { count: queue.total_jobs - jobs.length });
+      : localize(hass, "show_more", { count: total - shown });
     this._toggleButton.setAttribute("aria-expanded", String(this._expanded));
   }
 
@@ -854,7 +903,7 @@ class SabnzbdQueueCard extends HTMLElement {
     this._summary.hidden = true;
     this._empty.hidden = true;
     this._footer.hidden = true;
-    this._renderJobs([]);
+    this._renderJobs([], []);
   }
 
   _showNotice(text, error) {
@@ -863,54 +912,23 @@ class SabnzbdQueueCard extends HTMLElement {
     this._notice.textContent = text;
   }
 
-  _renderJobs(jobs) {
-    const hass = this._hass;
-    const format = this._format;
+  /** Show the jobs in post-processing and below them those in the queue. */
+  _renderJobs(processing, jobs) {
     const seen = new Set();
     // The first job that downloads gets the data; the others wait for it.
     const active = jobs.find((job) => job.status === "downloading");
-    jobs.forEach((job, index) => {
+    [...processing, ...jobs].forEach((job, index) => {
       seen.add(job.id);
       let row = this._rows.get(job.id);
       if (!row) {
         row = this._createRow();
         this._rows.set(job.id, row);
       }
-      // SABnzbd reports the jobs as queued while it is paused.
-      const kind =
-        job.status === "downloading"
-          ? job === active
-            ? "downloading"
-            : "waiting"
-          : job.status === "queued"
-            ? "waiting"
-            : job.status;
-      const known = JOB_ICONS[kind] ? kind : "unknown";
-      row.node.className = `job ${known} ${known === "downloading" ? "active" : ""}`;
-      row.icon.icon = JOB_ICONS[known];
-      row.icon.title = localize(hass, `job_${known}`);
-      row.name.textContent = job.name;
-      row.name.title = job.name;
-      row.percent.textContent = format.percent(job.progress);
-      setProgress(row.progress, job.progress, job.name);
-
-      // While SABnzbd fetches the NZB, the job has no size yet.
-      const details = job.size > 0 ? [format.progress(job.size - job.size_left, job.size)] : [];
-      if (job.category) {
-        details.push(job.category);
+      if (index < processing.length) {
+        this._renderProcessingJob(row, job);
+      } else {
+        this._renderQueueJob(row, job, job === active);
       }
-      row.details.textContent = details.join(" · ");
-      row.time.textContent =
-        (known === "downloading" || known === "waiting") && job.time_left > 0
-          ? format.duration(job.time_left)
-          : localize(hass, `job_${known}`);
-
-      row.chips.replaceChildren(
-        ...(PRIORITIES.includes(job.priority)
-          ? [element("span", "chip priority", localize(hass, `priority_${job.priority}`))]
-          : []),
-        ...job.labels.map((text) => element("span", "chip label", text)),
-      );
       if (this._jobs.children[index] !== row.node) {
         this._jobs.insertBefore(row.node, this._jobs.children[index] ?? null);
       }
@@ -921,6 +939,67 @@ class SabnzbdQueueCard extends HTMLElement {
         this._rows.delete(id);
       }
     }
+  }
+
+  _renderQueueJob(row, job, active) {
+    const hass = this._hass;
+    const format = this._format;
+    // SABnzbd reports the jobs as queued while it is paused.
+    const kind =
+      job.status === "downloading"
+        ? active
+          ? "downloading"
+          : "waiting"
+        : job.status === "queued"
+          ? "waiting"
+          : job.status;
+    const known = JOB_ICONS[kind] ? kind : "unknown";
+    row.node.className = `job ${known} ${known === "downloading" ? "active" : ""}`;
+    row.icon.icon = JOB_ICONS[known];
+    row.icon.title = localize(hass, `job_${known}`);
+    row.name.textContent = job.name;
+    row.name.title = job.name;
+    row.percent.textContent = format.percent(job.progress);
+    row.percent.hidden = false;
+    row.progress.bar.hidden = false;
+    setProgress(row.progress, job.progress, job.name);
+
+    // While SABnzbd fetches the NZB, the job has no size yet.
+    const details = job.size > 0 ? [format.progress(job.size - job.size_left, job.size)] : [];
+    if (job.category) {
+      details.push(job.category);
+    }
+    row.details.textContent = details.join(" · ");
+    row.time.textContent =
+      (known === "downloading" || known === "waiting") && job.time_left > 0
+        ? format.duration(job.time_left)
+        : localize(hass, `job_${known}`);
+
+    row.chips.replaceChildren(
+      ...(PRIORITIES.includes(job.priority)
+        ? [element("span", "chip priority", localize(hass, `priority_${job.priority}`))]
+        : []),
+      ...job.labels.map((text) => element("span", "chip label", text)),
+    );
+  }
+
+  /** Show a job in post-processing, whose progress SABnzbd does not send as a number. */
+  _renderProcessingJob(row, job) {
+    const step = STEP_ICONS[job.status] ? job.status : "unknown";
+    const label = localize(this._hass, `step_${step}`);
+    row.node.className = `job ${step === "queued" ? "" : "active"}`;
+    row.icon.icon = STEP_ICONS[step];
+    row.icon.title = label;
+    row.name.textContent = job.name;
+    row.name.title = job.name;
+    row.percent.hidden = true;
+    row.progress.bar.hidden = true;
+    row.details.textContent = [
+      ...(job.size > 0 ? [this._format.size(job.size)] : []),
+      ...(job.category ? [job.category] : []),
+    ].join(" · ");
+    row.time.textContent = label;
+    row.chips.replaceChildren();
   }
 
   _createRow() {

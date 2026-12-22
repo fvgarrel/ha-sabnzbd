@@ -12,9 +12,9 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.json import JsonObjectType
 
-from .aiosab import Queue, SabnzbdError
+from .aiosab import History, HistoryJob, HistoryStatus, Queue, SabnzbdError
 from .const import DOMAIN, LOGGER
-from .coordinator import SabnzbdConfigEntry
+from .coordinator import FINISHED_STATUSES, SabnzbdConfigEntry
 from .helpers import queue_data
 
 # The queue card shows the progress of the jobs, so it gets the queue more
@@ -22,16 +22,48 @@ from .helpers import queue_data
 QUEUE_INTERVAL = timedelta(seconds=5)
 # Most jobs that a card can ask for, so a huge queue stays fast.
 MAX_JOBS = 200
+# The statuses of jobs that are downloaded, but not done.
+POST_PROCESSING_STATUSES = tuple(
+    status
+    for status in HistoryStatus
+    if status not in (*FINISHED_STATUSES, HistoryStatus.UNKNOWN)
+)
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_LIMIT = "limit"
 
 
+def _post_processing_job_data(job: HistoryJob) -> JsonObjectType:
+    """Return the data of a job in post-processing, with its size in bytes."""
+    return {
+        "id": job.nzo_id,
+        "name": job.name,
+        "status": job.status.lower(),
+        "category": job.category,
+        "size": job.size,
+    }
+
+
+def _card_data(queue: Queue, history: History, limit: int) -> JsonObjectType:
+    """Return the queue and the jobs in post-processing for a card."""
+    # SABnzbd has the job that it works on as the last one, the card shows it
+    # first. SABnzbd 4.0 also returns finished jobs, and has no total.
+    jobs = [
+        job for job in reversed(history.jobs) if job.status not in FINISHED_STATUSES
+    ]
+    total = history.post_processing_jobs
+    return {
+        **queue_data(queue, limit),
+        "total_post_processing": len(jobs) if total is None else total,
+        "post_processing": [_post_processing_job_data(job) for job in jobs[:limit]],
+    }
+
+
 class QueueStream:
     """Send the queue of a SABnzbd server to the cards that show it.
 
-    The cards that show the same server share one request every few
-    seconds, which asks for as many jobs as the card that shows the most.
+    The cards that show the same server share the requests every few
+    seconds, which ask for as many jobs as the card that shows the most.
     Unlike the get_queue action, this fires no events and logs no errors
     while SABnzbd is not available, since the entities already report that.
     """
@@ -94,27 +126,35 @@ class QueueStream:
             self._refreshing = False
 
     async def _async_send_queue(self) -> None:
-        """Get the queue and send each subscription the jobs it shows.
+        """Send each subscription the jobs that it shows.
+
+        These are the jobs in the queue and those in post-processing, which
+        SABnzbd moves from the queue to the history.
 
         The queue is null while the config entry is not loaded or SABnzbd
         does not answer.
         """
         if not self._subscribers:
             return
-        queue: Queue | None = None
+        result: tuple[Queue, History] | None = None
         entry: SabnzbdConfigEntry | None = self._hass.config_entries.async_get_entry(
             self._entry_id
         )
         if entry is not None and entry.state is ConfigEntryState.LOADED:
+            api = entry.runtime_data.queue.api
+            limit = max(self._subscribers.values())
             try:
-                queue = await entry.runtime_data.queue.api.queue(
-                    limit=max(self._subscribers.values())
+                # The history first, so that a job that moves there in between
+                # is not in both.
+                history = await api.history(
+                    limit=limit, statuses=POST_PROCESSING_STATUSES
                 )
+                result = await api.queue(limit=limit), history
             except SabnzbdError as err:
                 LOGGER.debug("The queue card cannot get the queue: %s", err)
         for (connection, msg_id), limit in list(self._subscribers.items()):
             data: JsonObjectType | None = (
-                None if queue is None else queue_data(queue, limit)
+                None if result is None else _card_data(*result, limit)
             )
             connection.send_message(
                 websocket_api.event_message(msg_id, {"queue": data})

@@ -1,6 +1,7 @@
 """Tests for the websocket API of the SABnzbd integration."""
 
 import asyncio
+from dataclasses import replace
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -13,7 +14,11 @@ from pytest_homeassistant.common import (
 )
 from pytest_homeassistant.typing import MockHAClientWebSocket, WebSocketGenerator
 
-from custom_components.ha_sabnzbd.aiosab import Queue, SabnzbdConnectionError
+from custom_components.ha_sabnzbd.aiosab import (
+    HistoryStatus,
+    Queue,
+    SabnzbdConnectionError,
+)
 from custom_components.ha_sabnzbd.const import DOMAIN
 from custom_components.ha_sabnzbd.websocket_api import QUEUE_INTERVAL
 from homeassistant.core import HomeAssistant
@@ -131,6 +136,59 @@ async def test_unsubscribe_queue(
     mock_sabnzbd.queue.assert_not_called()
 
 
+async def test_post_processing(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    mock_sabnzbd: AsyncMock,
+) -> None:
+    """Test a card gets the jobs in post-processing, at most as many as it shows."""
+    client = await hass_ws_client(hass)
+    mock_sabnzbd.history.reset_mock()
+
+    msg_id = await _subscribe(client, init_integration.entry_id, limit=1)
+
+    queue = await _receive_queue(client, msg_id)
+    assert [job["id"] for job in queue["post_processing"]] == ["SABnzbd_nzo_pp0001"]
+    assert queue["total_post_processing"] == 2
+    mock_sabnzbd.history.assert_called_once_with(
+        limit=1,
+        statuses=(
+            HistoryStatus.QUEUED,
+            HistoryStatus.QUICK_CHECK,
+            HistoryStatus.VERIFYING,
+            HistoryStatus.REPAIRING,
+            HistoryStatus.FETCHING,
+            HistoryStatus.EXTRACTING,
+            HistoryStatus.MOVING,
+            HistoryStatus.RUNNING,
+        ),
+    )
+
+
+async def test_post_processing_sabnzbd_4_0(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    mock_sabnzbd: AsyncMock,
+) -> None:
+    """Test the jobs in post-processing are counted if SABnzbd does not do it."""
+    mock_sabnzbd.history.return_value = replace(
+        mock_sabnzbd.history.return_value, post_processing_jobs=None
+    )
+    client = await hass_ws_client(hass)
+
+    msg_id = await _subscribe(client, init_integration.entry_id)
+
+    queue = await _receive_queue(client, msg_id)
+    assert [job["status"] for job in queue["post_processing"]] == [
+        "extracting",
+        "queued",
+    ]
+    assert queue["total_post_processing"] == 2
+
+
+@pytest.mark.parametrize("call", ["queue", "history"])
 async def test_queue_unavailable(
     hass: HomeAssistant,
     freezer: FrozenDateTimeFactory,
@@ -138,10 +196,11 @@ async def test_queue_unavailable(
     hass_ws_client: WebSocketGenerator,
     mock_sabnzbd: AsyncMock,
     caplog: pytest.LogCaptureFixture,
+    call: str,
 ) -> None:
     """Test the queue is null while SABnzbd does not answer, without errors in the log."""
-    queue = mock_sabnzbd.queue.return_value
-    mock_sabnzbd.queue.side_effect = SabnzbdConnectionError
+    method = getattr(mock_sabnzbd, call)
+    method.side_effect = SabnzbdConnectionError
     client = await hass_ws_client(hass)
 
     msg_id = await _subscribe(client, init_integration.entry_id)
@@ -149,8 +208,7 @@ async def test_queue_unavailable(
     assert await _receive_queue(client, msg_id) is None
     assert not [record for record in caplog.records if record.levelname == "ERROR"]
 
-    mock_sabnzbd.queue.side_effect = None
-    mock_sabnzbd.queue.return_value = queue
+    method.side_effect = None
     await _tick(hass, freezer)
 
     assert await _receive_queue(client, msg_id) is not None
