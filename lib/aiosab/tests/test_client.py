@@ -1,6 +1,7 @@
 """Tests for the SABnzbd client."""
 
 from datetime import UTC, datetime, timedelta
+import traceback
 from typing import Any
 
 import aiohttp
@@ -582,15 +583,15 @@ async def test_history(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
     assert history.matched_jobs == 57
     assert history.post_processing_jobs == 2
     assert [job.status for job in history.jobs] == [
-        HistoryStatus.EXTRACTING,
         HistoryStatus.QUEUED,
+        HistoryStatus.EXTRACTING,
         HistoryStatus.COMPLETED,
         HistoryStatus.FAILED,
         HistoryStatus.FAILED,
     ]
-    assert [job.active for job in history.jobs] == [True, False, False, False, False]
-    assert history.jobs[0].action == "Unpacking: 03/10"
-    assert history.jobs[0].storage is None
+    assert [job.active for job in history.jobs] == [False, True, False, False, False]
+    assert history.jobs[1].action == "Unpacking: 03/10"
+    assert history.jobs[1].storage is None
     assert history.jobs[2] == HistoryJob(
         nzo_id="SABnzbd_nzo_h00003",
         name="Arch.2026.12.01.x86_64",
@@ -651,6 +652,9 @@ async def test_history_sabnzbd_4_0(client: SabnzbdClient, sabnzbd: MockSabnzbd) 
     assert history.version == "4.0.3"
     assert history.post_processing_jobs is None
     assert [job.active for job in history.jobs] == [True, False, False]
+    # A job in post-processing has no checksum yet.
+    assert history.jobs[0].md5sum is None
+    assert history.jobs[1].md5sum == "5acf7178471392e6e85278e047239778"
     assert history.jobs[1].time_added is None
     assert not history.jobs[1].archived
     # Versions before 4.0 did not save every field.
@@ -689,6 +693,36 @@ async def test_history_unchanged(client: SabnzbdClient, sabnzbd: MockSabnzbd) ->
     sabnzbd.reply("history", {"history": False})
 
     assert await client.history(last_update=128) is None
+
+
+async def test_history_invalid_job(client: SabnzbdClient, sabnzbd: MockSabnzbd) -> None:
+    """The error of an unexpected job names the field, but not the values."""
+    data = load_fixture("history.json")
+    del data["history"]["slots"][2]["nzo_id"]
+    sabnzbd.reply("history", data)
+
+    with pytest.raises(SabnzbdResponseError) as missing:
+        await client.history()
+
+    assert (
+        str(missing.value) == "Unexpected response for History: jobs.nzo_id is missing"
+    )
+
+    data = load_fixture("history.json")
+    data["history"]["slots"][2]["bytes"] = "many"
+    sabnzbd.reply("history", data)
+
+    with pytest.raises(SabnzbdResponseError) as invalid:
+        await client.history()
+
+    assert str(invalid.value) == (
+        "Unexpected response for History: jobs.size is invalid, got str"
+    )
+    # The errors behind it have the values, such as passwords and API keys.
+    for err in (missing, invalid):
+        text = "".join(traceback.format_exception(err.value))
+        assert "hunter2" not in text
+        assert "secret" not in text
 
 
 async def test_history_unknown_status(

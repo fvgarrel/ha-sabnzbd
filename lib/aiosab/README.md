@@ -49,6 +49,9 @@ The API key is sent as the `apikey` parameter, as SABnzbd expects it. It never a
 the messages of the errors the client raises. `version` and `auth` are called without it. The client does not
 follow redirects, so the key is not sent to another server.
 
+The message of the error for an unexpected response names the field, but not its value, since jobs have passwords
+and the URLs of their NZB files.
+
 ## Models
 
 | Model | Content |

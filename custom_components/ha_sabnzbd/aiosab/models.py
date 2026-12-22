@@ -213,8 +213,22 @@ def parse_model[ModelT: SabnzbdModel](model: type[ModelT], data: Any) -> ModelT:
     try:
         return model.from_dict(data)
     except (MissingField, InvalidFieldValue) as err:
-        msg = f"Unexpected response for {model.__name__}: {err}"
-        raise SabnzbdResponseError(msg) from err
+        msg = f"Unexpected response for {model.__name__}: {_field_error(err)}"
+        # The original errors contain the values, such as passwords of jobs
+        # and URLs with the key of an indexer.
+        raise SabnzbdResponseError(msg) from None
+
+
+def _field_error(err: MissingField | InvalidFieldValue) -> str:
+    """Return which field is missing or invalid, without its value."""
+    path = [err.field_name]
+    # The error of a nested model is the context of the outer error.
+    while isinstance(err.__context__, (MissingField, InvalidFieldValue)):
+        err = err.__context__
+        path.append(err.field_name)
+    if isinstance(err, MissingField):
+        return f"{'.'.join(path)} is missing"
+    return f"{'.'.join(path)} is invalid, got {type(err.field_value).__name__}"
 
 
 class DownloaderStatus(StrEnum):
@@ -597,10 +611,13 @@ class HistoryJob(SabnzbdModel):
     password: str | None = field(
         repr=False, metadata=field_options(deserialize=_optional_text)
     )
-    md5sum: str | None = field(metadata=field_options(deserialize=_optional_text))
     # SABnzbd can download the job again.
     can_retry: bool = field(metadata=field_options(alias="retry", deserialize=_flag))
     stages: list[HistoryStage] = field(metadata=field_options(alias="stage_log"))
+    # SABnzbd 4.0 only sends it for finished jobs.
+    md5sum: str | None = field(
+        default=None, metadata=field_options(deserialize=_optional_text)
+    )
     # SABnzbd 4.0 does not send the fields below.
     duplicate_key: str | None = field(
         default=None, metadata=field_options(deserialize=_optional_text)
@@ -617,8 +634,8 @@ class HistoryJob(SabnzbdModel):
 class History(SabnzbdModel):
     """Response of the history mode.
 
-    jobs has the jobs in post-processing, in the order in which SABnzbd
-    processes them, and then the finished jobs, the newest first.
+    jobs has the jobs in post-processing, the one that runs as the last of
+    them, and then the finished jobs, the newest first.
     """
 
     version: str

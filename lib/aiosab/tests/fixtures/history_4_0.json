@@ -39,16 +39,12 @@
         "fail_message": "",
         "url_info": "",
         "bytes": 2362232012,
-        "md5sum": "",
         "password": null,
         "size": "2.2 GB",
         "action_line": "Unpacking: 03/10",
         "loaded": true,
         "retry": 0,
-        "script_log": "",
-        "completeness": null,
-        "meta": null,
-        "series": ""
+        "script_log": ""
       },
       {
         "completed": 1797448800,
