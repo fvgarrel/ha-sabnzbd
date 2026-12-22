@@ -1,19 +1,13 @@
 # Agent instructions
 
-Custom integration `ha_sabnzbd` for Home Assistant, distributed through the Home Assistant Marketplace
-(HACS repository format). It offers the features of the `sabnzbd` integration of Home Assistant Core and more
-under its own domain, and ships its own client for the SABnzbd API, `aiosab`.
+Custom integration for Home Assistant. Read these first:
 
-This file only covers the rough structure and the guidelines. Details belong in the code and its docstrings.
-Keep this file and the READMEs short.
+- [README.md](README.md): what the integration does
+- [Development](README.md#development) in the README: the structure of the repository and the commands of the checks
+- [lib/aiosab/README.md](lib/aiosab/README.md): the client library
 
-## Structure
-
-- `custom_components/ha_sabnzbd/`: the integration, with the dashboard card in `frontend/`
-- `custom_components/ha_sabnzbd/aiosab/`: the client library, inside the integration so the release zip ships it
-- `lib/aiosab/`: packaging, README and tests of the client library
-- `tests/`: tests of the integration
-- `.github/workflows/`: CI, validation and release
+This file only covers the guidelines. Details belong in the code and its docstrings. Keep this file and the READMEs
+short.
 
 ## Home Assistant standards
 
@@ -54,27 +48,3 @@ APIs, dependencies or recommended patterns), propose the change, but do not make
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
   for example `feat: add history sensor` or `ci: bump ruff`.
 - PR titles describe the change briefly.
-
-## Checks
-
-CI uses Python 3.14 and the versions pinned in `requirements_test.txt`, and runs the tests a second time with the
-minimum Home Assistant version in `hacs.json`. hassfest and the Marketplace validation only run in CI.
-
-```shell
-uv venv -p 3.14 .venv
-uv pip install -p .venv -r requirements_test.txt
-source .venv/bin/activate
-uv pip install "$(python script/frontend_requirement.py)"  # for the tests of the queue card
-
-ruff check . && ruff format --check .
-mypy custom_components
-pylint custom_components tests
-PYTHONPATH=custom_components/ha_sabnzbd:lib/aiosab/tests pylint lib/aiosab/tests
-node --check custom_components/ha_sabnzbd/frontend/sabnzbd-queue-card.js
-
-# The 95 % coverage minimum applies to both runs combined.
-pytest -c lib/aiosab/pyproject.toml lib/aiosab/tests --cov --cov-report= --cov-fail-under=0
-pytest --cov --cov-append
-```
-
-Update snapshots with `pytest --snapshot-update` and review the diff.

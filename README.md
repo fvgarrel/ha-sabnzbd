@@ -227,5 +227,34 @@ Nothing needs to be changed in SABnzbd.
 
 ## Development
 
-The integration ships its own client for the SABnzbd API, [`aiosab`](lib/aiosab/README.md). Guidelines and the
-commands to run the checks are in [AGENTS.md](AGENTS.md).
+### Structure
+
+- `custom_components/ha_sabnzbd/`: the integration, with the dashboard card in `frontend/`
+- `custom_components/ha_sabnzbd/aiosab/`: the client library, inside the integration so the release zip ships it
+- `lib/aiosab/`: packaging, [README](lib/aiosab/README.md) and tests of the client library
+- `tests/`: tests of the integration
+- `.github/workflows/`: CI, validation and release
+
+### Checks
+
+CI uses Python 3.14 and the versions pinned in `requirements_test.txt`, and runs the tests a second time with the
+minimum Home Assistant version in `hacs.json`. hassfest and the Marketplace validation only run in CI.
+
+```shell
+uv venv -p 3.14 .venv
+uv pip install -p .venv -r requirements_test.txt
+source .venv/bin/activate
+uv pip install "$(python script/frontend_requirement.py)"  # for the tests of the queue card
+
+ruff check . && ruff format --check .
+mypy custom_components
+pylint custom_components tests
+PYTHONPATH=custom_components/ha_sabnzbd:lib/aiosab/tests pylint lib/aiosab/tests
+node --check custom_components/ha_sabnzbd/frontend/sabnzbd-queue-card.js
+
+# The 95 % coverage minimum applies to both runs combined.
+pytest -c lib/aiosab/pyproject.toml lib/aiosab/tests --cov --cov-report= --cov-fail-under=0
+pytest --cov --cov-append
+```
+
+Update snapshots with `pytest --snapshot-update` and review the diff.
