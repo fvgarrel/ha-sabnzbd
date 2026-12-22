@@ -229,11 +229,25 @@ Nothing needs to be changed in SABnzbd.
 
 ### Structure
 
-- `custom_components/ha_sabnzbd/`: the integration, with the dashboard card in `frontend/`
-- `custom_components/ha_sabnzbd/aiosab/`: the client library, inside the integration so the release zip ships it
-- `lib/aiosab/`: packaging, [README](lib/aiosab/README.md) and tests of the client library
-- `tests/`: tests of the integration
-- `.github/workflows/`: CI, validation and release
+| Path | Content |
+| --- | --- |
+| `custom_components/ha_sabnzbd/` | The integration |
+| `custom_components/ha_sabnzbd/aiosab/` | The client library for the SABnzbd API, inside the integration so the release zip ships it |
+| `custom_components/ha_sabnzbd/frontend/` | The dashboard card, plain JavaScript without a build step |
+| `custom_components/ha_sabnzbd/translations/` | Texts in English and German |
+| `custom_components/ha_sabnzbd/brand/` | Icons and logos |
+| `custom_components/ha_sabnzbd/quality_scale.yaml` | State of the rules of the Integration Quality Scale |
+| `lib/aiosab/` | Packaging, [README](lib/aiosab/README.md) and tests of the client library |
+| `tests/` | Tests of the integration, with fixtures and snapshots |
+| `script/` | `frontend_requirement.py` prints the frontend version that the tests of the card need |
+| `.github/workflows/ci.yml` | Ruff, mypy, pylint, pytest and the syntax of the card |
+| `.github/workflows/validate.yml` | hassfest and the Marketplace validation |
+| `.github/workflows/release.yml` | Attaches the zip for the Marketplace to a release, with the version from its tag |
+| `.github/dependabot.yml` | Updates of the dependencies and GitHub actions |
+| `hacs.json` | Metadata for the Marketplace, such as the minimum Home Assistant version |
+| `pyproject.toml` | Settings of Ruff, mypy, pylint, pytest and coverage |
+| `requirements_test.txt` | Pinned versions of Home Assistant and the tools for the checks |
+| `AGENTS.md` | Guidelines for AI agents |
 
 ### Checks
 
