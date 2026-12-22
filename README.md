@@ -7,10 +7,10 @@ SABnzbd is out, and has an action that returns the jobs in the queue with their 
 shows the queue with the progress of each job. It needs SABnzbd 4.0 or newer.
 
 It offers the features of the `sabnzbd` integration that ships with Home Assistant Core, plus the [queue
-action](#action-get-queue), an action to [pause for a time](#action-pause-for-a-time), the [queue
-card](#queue-card), a [download event](#download-event), an update entity, discovery and the Platinum tier of
-the Integration Quality Scale. It uses its own domain, `ha_sabnzbd`, so it works next to the built-in
-integration and does not replace it.
+action](#action-get-queue), actions to [add an NZB](#action-add-nzb) and to [pause for a
+time](#action-pause-for-a-time), the [queue card](#queue-card), a [download event](#download-event), an update
+entity, discovery and the Platinum tier of the Integration Quality Scale. It uses its own domain, `ha_sabnzbd`,
+so it works next to the built-in integration and does not replace it.
 
 Use it, for example, to:
 
@@ -105,7 +105,7 @@ event type is `completed` or `failed`, and the attributes describe the job:
 
 | Attribute | Description |
 | --- | --- |
-| `id` | The ID of the job, the same as in the [queue action](#action-get-queue) |
+| `id` | The ID of the job, the same as in the [queue action](#action-get-queue) and the response of [Add NZB](#action-add-nzb) |
 | `name` | The name of the job |
 | `category` | Its category, missing (`null`) for the default category |
 | `size` | The downloaded size in bytes |
@@ -257,6 +257,33 @@ actions:
       value: 30
 ```
 
+## Action: Add NZB
+
+`ha_sabnzbd.add_nzb` adds an NZB to the queue. SABnzbd fetches it from the URL itself.
+
+| Field | Description |
+| --- | --- |
+| `config_entry_id` | The SABnzbd server. In the action editor, pick it from the list. |
+| `url` | The `http` or `https` address of the NZB. SABnzbd must be able to reach it. |
+| `name` | Optional. Name of the job. Without it, the job is named after the NZB. |
+| `category` | Optional. Name of a category of SABnzbd. Without it, or if it does not exist, the default category is used. |
+| `priority` | Optional. `force`, `high`, `normal` or `low`. Without it, the priority of the category is used. Jobs with `force` download even while SABnzbd is paused. |
+
+```yaml
+action: ha_sabnzbd.add_nzb
+data:
+  config_entry_id: 01KCKWS9RD5N1J8Y6FJ0R0PA5T
+  url: https://example.com/ubuntu.nzb
+  category: software
+  priority: high
+response_variable: added
+```
+
+The response has the ID of the job in `id`, the same as in the [queue action](#action-get-queue). SABnzbd
+fetches the NZB after the action is done, so a URL that does not work is not an error of the action, but a
+failed job in the history of SABnzbd, for which the [download event](#download-event) fires. The action fails if
+SABnzbd does not add the NZB at all, for example because it is set to discard duplicates.
+
 ## Action: Pause for a time
 
 `ha_sabnzbd.pause` pauses the downloads for a while, and SABnzbd resumes them on its own afterwards, even if Home
@@ -310,9 +337,9 @@ are disabled.
 
 The integration polls SABnzbd: the state, speed, queue and disk space every 30 seconds, the finished jobs for
 the [download event](#download-event) every 30 seconds too, and the downloaded totals every minute. The buttons,
-the speed limit and the pause action update the entities right after they are used. The queue action always asks
-SABnzbd, so it returns the current queue. While a [queue card](#queue-card) is visible, the integration also
-gets the queue and the jobs in post-processing every 5 seconds for it.
+the speed limit and the actions that pause or add an NZB update the entities right after they are used. The
+queue action always asks SABnzbd, so it returns the current queue. While a [queue card](#queue-card) is visible,
+the integration also gets the queue and the jobs in post-processing every 5 seconds for it.
 
 SABnzbd checks for new releases itself, ten minutes after it starts and then once a day. The update entity
 reads the result every hour, and right away once SABnzbd runs another version.
@@ -344,7 +371,7 @@ rejected during setup, and a configured server that is downgraded raises a repai
   for the jobs that finished in the meantime, up to the 50 newest.
 - The download event reads the history of SABnzbd. If SABnzbd is set to keep no completed jobs in its history
   (**Config → Switches → History Retention**), only failed jobs fire it.
-- The integration does not add NZB files and does not show the history of SABnzbd.
+- The integration adds NZB files only by URL, not as an upload, and does not show the history of SABnzbd.
 
 ## Troubleshooting
 

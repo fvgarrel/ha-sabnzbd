@@ -185,6 +185,9 @@
     "nzb_key": {
       "message": "The key is the NZB key of SABnzbd, which only allows adding NZB files. The API key is needed."
     },
+    "nzb_rejected": {
+      "message": "SABnzbd did not add the NZB, for example because it discards duplicates."
+    },
     "unknown": {
       "message": "Unexpected response from SABnzbd."
     },
@@ -198,7 +201,43 @@
       "title": "Unsupported SABnzbd version"
     }
   },
+  "selector": {
+    "priority": {
+      "options": {
+        "force": "Force",
+        "high": "High",
+        "low": "Low",
+        "normal": "Normal"
+      }
+    }
+  },
   "services": {
+    "add_nzb": {
+      "description": "Adds an NZB to the queue of a SABnzbd server, which fetches it from a URL.",
+      "fields": {
+        "category": {
+          "description": "Name of a category of SABnzbd. Without it, or if it does not exist, the default category is used.",
+          "name": "Category"
+        },
+        "config_entry_id": {
+          "description": "The SABnzbd server to add the NZB to.",
+          "name": "SABnzbd server"
+        },
+        "name": {
+          "description": "Name of the job. Without it, the job is named after the NZB.",
+          "name": "Name"
+        },
+        "priority": {
+          "description": "Priority of the job. Without it, the priority of the category is used. Jobs with the priority Force download even while SABnzbd is paused.",
+          "name": "Priority"
+        },
+        "url": {
+          "description": "The http or https address of the NZB. SABnzbd must be able to reach it.",
+          "name": "URL"
+        }
+      },
+      "name": "Add NZB"
+    },
     "get_queue": {
       "description": "Gets the jobs in the queue of a SABnzbd server with their progress.",
       "fields": {
