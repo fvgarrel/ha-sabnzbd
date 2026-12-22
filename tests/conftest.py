@@ -8,7 +8,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, load_json_object_fixture
 from yarl import URL
 
-from custom_components.ha_sabnzbd.aiosab import FullStatus, Queue, ServerStats
+from custom_components.ha_sabnzbd.aiosab import FullStatus, History, Queue, ServerStats
 from custom_components.ha_sabnzbd.const import DOMAIN
 from homeassistant.const import CONF_URL
 from homeassistant.core import HomeAssistant
@@ -21,6 +21,12 @@ from .const import SERVER_URL, USER_INPUT_ONE
 def mock_queue_data() -> dict[str, Any]:
     """Return the response of SABnzbd to the queue mode."""
     return load_json_object_fixture("queue.json", DOMAIN)
+
+
+@pytest.fixture
+def mock_history_data() -> dict[str, Any]:
+    """Return the response of SABnzbd to the history mode."""
+    return load_json_object_fixture("history.json", DOMAIN)
 
 
 @pytest.fixture
@@ -55,6 +61,7 @@ def mock_sabnzbd_client() -> Generator[MagicMock]:
 def mock_sabnzbd(
     mock_sabnzbd_client: MagicMock,
     mock_queue_data: dict[str, Any],
+    mock_history_data: dict[str, Any],
     mock_server_stats_data: dict[str, Any],
     mock_full_status_data: dict[str, Any],
 ) -> AsyncMock:
@@ -65,6 +72,7 @@ def mock_sabnzbd(
     sabnzbd.server_version = "5.2.0"
     sabnzbd.initialize.return_value = None
     sabnzbd.queue.return_value = Queue.from_dict(mock_queue_data["queue"])
+    sabnzbd.history.return_value = History.from_dict(mock_history_data["history"])
     sabnzbd.server_stats.return_value = ServerStats.from_dict(mock_server_stats_data)
     sabnzbd.full_status.return_value = FullStatus.from_dict(
         mock_full_status_data["status"]

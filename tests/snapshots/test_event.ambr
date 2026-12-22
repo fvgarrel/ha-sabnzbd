@@ -1,0 +1,61 @@
+# serializer version: 1
+# name: test_event_platform[event.sabnzbd_sabnzbd_example_com_8080_download-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        'completed',
+        'failed',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('ha_sabnzbd', '01KCKWS9RD5N1J8Y6FJ0R0PA5T')]>,
+    'disabled_by': None,
+    'domain': 'event',
+    'entity_category': None,
+    'entity_id': 'event.sabnzbd_sabnzbd_example_com_8080_download',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Download',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Download',
+    'platform': 'ha_sabnzbd',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'download',
+    'unique_id': '01KCKWS9RD5N1J8Y6FJ0R0PA5T_download',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_event_platform[event.sabnzbd_sabnzbd_example_com_8080_download-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        'completed',
+        'failed',
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'SABnzbd @ sabnzbd.example.com:8080 Download',
+    }),
+    'context': <ANY>,
+    'entity_id': 'event.sabnzbd_sabnzbd_example_com_8080_download',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---

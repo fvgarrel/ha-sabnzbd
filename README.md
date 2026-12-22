@@ -2,21 +2,22 @@
 
 Custom integration for [SABnzbd](https://sabnzbd.org/), the Usenet downloader, distributed through the Home Assistant
 Marketplace. It shows the state, speed and queue of SABnzbd and the amount downloaded, lets you pause and
-resume downloads and limit their speed, shows when a new release of SABnzbd is out, and has an action that
-returns the jobs in the queue with their progress. A dashboard card shows the queue with the progress of each
-job. It needs SABnzbd 4.0 or newer.
+resume downloads and limit their speed, tells you when a download is done or failed and when a new release of
+SABnzbd is out, and has an action that returns the jobs in the queue with their progress. A dashboard card
+shows the queue with the progress of each job. It needs SABnzbd 4.0 or newer.
 
-It offers the features of the `sabnzbd` integration that ships with Home Assistant Core, plus the
-[queue action](#action-get-queue), the [queue card](#queue-card), an update entity, discovery and the Platinum tier of the Integration Quality
-Scale. It uses its own domain, `ha_sabnzbd`, so it works next to the built-in integration and does not replace
-it.
+It offers the features of the `sabnzbd` integration that ships with Home Assistant Core, plus the [queue
+action](#action-get-queue), the [queue card](#queue-card), a [download event](#download-event), an update
+entity, discovery and the Platinum tier of the Integration Quality Scale. It uses its own domain, `ha_sabnzbd`,
+so it works next to the built-in integration and does not replace it.
 
 Use it, for example, to:
 
 - show the download speed, what is left and the progress of the current download on a dashboard,
 - pause downloads while you stream or game, and resume them at night,
 - limit the speed during working hours,
-- get notified when the queue is empty, SABnzbd shows warnings or a new release of SABnzbd is out.
+- get notified when a download is done or failed, the queue is empty, SABnzbd shows warnings or a new release of
+  SABnzbd is out.
 
 ## Installation
 
@@ -87,12 +88,55 @@ All entities belong to one device per server.
 | Daily total, Weekly total, Monthly total (sensors, disabled by default) | Downloaded since the start of the day, week and month |
 | Overall total (sensor) | Downloaded in total |
 | Warnings (diagnostic binary sensor) | On while SABnzbd shows warnings or errors in its status window |
+| Download (event) | Fires when a download is done or failed, see [Download event](#download-event) |
 | Pause, Resume (buttons) | Pause or resume the downloader |
 | Speed limit (number) | Speed limit in percent of the maximum line speed; 0 removes the limit |
 | Software (update) | On when SABnzbd found a newer release, with a link to it |
 
 Sizes and speeds are shown in GiB and MiB/s, the binary units that SABnzbd uses. You can change the unit of
 each sensor in its settings.
+
+## Download event
+
+The event entity **Download** fires once for each job that SABnzbd is done with, after its post-processing. The
+event type is `completed` or `failed`, and the attributes describe the job:
+
+| Attribute | Description |
+| --- | --- |
+| `id` | The ID of the job, the same as in the [queue action](#action-get-queue) |
+| `name` | The name of the job |
+| `category` | Its category, missing (`null`) for the default category |
+| `size` | The downloaded size in bytes |
+| `path` | The folder or file with the download, or with what is left of a failed one, as SABnzbd sees it. Missing (`null`) if there is none |
+| `error` | Why the job failed, in the language of SABnzbd. Missing (`null`) for a completed job |
+
+A job also fails if SABnzbd cannot fetch its NZB file from a URL. Its name can contain that URL, which often has
+the API key of the indexer, so the integration replaces the URL with `…`.
+
+### Example: notification for each download
+
+```yaml
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: event.sabnzbd_nas_local_8080_download
+    options:
+      event_type:
+        - completed
+        - failed
+actions:
+  - variables:
+      download: "{{ trigger.to_state.attributes }}"
+  - action: notify.notify
+    data:
+      title: "Download {{ download.event_type }}"
+      message: >-
+        {{ download.name }}
+        {{ download.error or '(%.2f GiB)' | format(download.size / 1024**3) }}
+# Several downloads can finish at the same time.
+mode: queued
+max: 50
+```
 
 ## Action: Get queue
 
@@ -242,8 +286,8 @@ are disabled.
 
 ## Data updates
 
-The integration polls SABnzbd: the state, speed, queue and disk space every 30 seconds, and the downloaded
-totals every minute. The buttons and the speed limit update the entities right after they are used. The
+The integration polls SABnzbd: the state, speed, queue and disk space every 30 seconds, the finished jobs for
+the [download event](#download-event) every 30 seconds too, and the downloaded totals every minute. The buttons and the speed limit update the entities right after they are used. The
 queue action always asks SABnzbd, so it returns the current queue. While a [queue card](#queue-card) is
 visible, the integration also gets the queue every 5 seconds for it.
 
@@ -274,6 +318,11 @@ rejected during setup, and a configured server that is downgraded raises a repai
   default; without it, the latest version is unknown. With the option set to test releases too, the entity
   also offers beta and release candidate versions. It cannot install a release, since SABnzbd is updated
   outside of it, for example with a new container image or the app.
+- The [download event](#download-event) comes up to 30 seconds after the job is done. Jobs that finish while
+  Home Assistant is not running or the entry is not loaded do not fire it. After a lost connection, it fires
+  for the jobs that finished in the meantime, up to the 50 newest.
+- The download event reads the history of SABnzbd. If SABnzbd is set to keep no completed jobs in its history
+  (**Config → Switches → History Retention**), only failed jobs fire it.
 - The integration does not add NZB files and does not show the history of SABnzbd.
 
 ## Troubleshooting

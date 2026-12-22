@@ -103,6 +103,15 @@ def _from_units(value: object) -> int:
     return round(float(number) * (1 << 10 * _UNIT_PREFIXES.index(prefix or "")))
 
 
+def _integer_or_zero(value: object) -> int:
+    """Return a whole number, or 0 for null.
+
+    The history keeps jobs of old SABnzbd versions, which did not save every
+    number.
+    """
+    return 0 if value is None else _integer(value)
+
+
 def _duration(value: object) -> timedelta:
     """Return a duration written as [days:]hours:minutes:seconds."""
     if not (match := _DURATION.fullmatch(_strict_str(value))):
@@ -172,6 +181,15 @@ def _timestamp(value: object) -> datetime | None:
     SABnzbd sends 0 for jobs added before it recorded the time.
     """
     return _time(value) if _number(value) > 0 else None
+
+
+def _is_url_fetch(value: object) -> bool:
+    """Return whether the report of a job in the history marks a URL.
+
+    SABnzbd sends "future" for a job whose NZB it could not fetch, otherwise
+    an empty text or null.
+    """
+    return value == "future"
 
 
 class SabnzbdModel(DataClassDictMixin):
@@ -306,6 +324,46 @@ class PostProcessing(IntEnum):
 def _post_processing(value: object) -> PostProcessing:
     """Return the post-processing option that SABnzbd sends as text."""
     return PostProcessing(_integer(value))
+
+
+def _history_post_processing(value: object) -> PostProcessing:
+    """Return the post-processing option that the history sends as a letter."""
+    return _HISTORY_POST_PROCESSING.get(value, PostProcessing.UNKNOWN)
+
+
+_HISTORY_POST_PROCESSING: dict[object, PostProcessing] = {
+    "": PostProcessing.NONE,
+    "R": PostProcessing.REPAIR,
+    "U": PostProcessing.UNPACK,
+    "D": PostProcessing.DELETE,
+}
+
+
+class HistoryStatus(StrEnum):
+    """Status of a job in the history."""
+
+    COMPLETED = "Completed"
+    FAILED = "Failed"
+    # Downloaded, and waiting for its post-processing.
+    QUEUED = "Queued"
+    # The steps of the post-processing.
+    QUICK_CHECK = "QuickCheck"
+    VERIFYING = "Verifying"
+    REPAIRING = "Repairing"
+    # Downloading extra par2 files for a repair.
+    FETCHING = "Fetching"
+    EXTRACTING = "Extracting"
+    MOVING = "Moving"
+    # The script of the user is running.
+    RUNNING = "Running"
+    # A status this client does not know.
+    UNKNOWN = "Unknown"
+
+    @classmethod
+    @override
+    def _missing_(cls, value: object) -> Self:
+        """Return UNKNOWN for statuses of newer SABnzbd versions."""
+        return cls.UNKNOWN
 
 
 class WarningLevel(StrEnum):
@@ -472,6 +530,108 @@ class Queue(StatusHeader):
     start: int
     limit: int
     jobs: list[QueueJob] = field(metadata=field_options(alias="slots"))
+
+
+@dataclass(frozen=True, kw_only=True)
+class HistoryStage(SabnzbdModel):
+    """What SABnzbd did with a job in one stage, such as "Repair"."""
+
+    name: str
+    # Messages in the language of SABnzbd, which can contain HTML.
+    actions: list[str] = field(metadata=field_options(deserialize=_strict_str_list))
+
+
+@dataclass(frozen=True, kw_only=True)
+class HistoryJob(SabnzbdModel):
+    """A job in the history, or one that is still in post-processing."""
+
+    nzo_id: str
+    # For a job whose NZB could not be fetched, a text with the URL.
+    name: str
+    nzb_name: str | None = field(metadata=field_options(deserialize=_optional_text))
+    status: HistoryStatus
+    # None for the default category.
+    category: str | None = field(metadata=field_options(deserialize=_optional_name))
+    script: str | None = field(metadata=field_options(deserialize=_optional_name))
+    # The last line that the script printed.
+    script_line: str | None = field(metadata=field_options(deserialize=_optional_text))
+    post_processing: PostProcessing = field(
+        metadata=field_options(alias="pp", deserialize=_history_post_processing)
+    )
+    # The post-processing of the job is running.
+    active: bool = field(metadata=field_options(alias="loaded", deserialize=_flag))
+    # What the post-processing is doing, such as "Unpacking: 03/10", in the
+    # language of SABnzbd. None while it does not run.
+    action: str | None = field(
+        metadata=field_options(alias="action_line", deserialize=_optional_text)
+    )
+    # When the job was done. The current time while it is in post-processing.
+    completed: datetime = field(metadata=field_options(deserialize=_time))
+    # Downloaded bytes.
+    size: int = field(
+        metadata=field_options(alias="bytes", deserialize=_integer_or_zero)
+    )
+    # Seconds that the download and the post-processing took.
+    download_time: int = field(metadata=field_options(deserialize=_integer_or_zero))
+    post_processing_time: int = field(
+        metadata=field_options(alias="postproc_time", deserialize=_integer_or_zero)
+    )
+    # Why the job failed, in the language of SABnzbd.
+    fail_message: str | None = field(metadata=field_options(deserialize=_optional_text))
+    # The folder or file with the download, None before the post-processing.
+    storage: str | None = field(metadata=field_options(deserialize=_optional_text))
+    # The folder with the incomplete download.
+    path: str | None = field(metadata=field_options(deserialize=_optional_text))
+    # Where the NZB came from. Left out of the representation like the
+    # password, since the URLs of indexers have the API key of the user.
+    url: str | None = field(
+        repr=False, metadata=field_options(deserialize=_optional_text)
+    )
+    url_info: str | None = field(
+        repr=False, metadata=field_options(deserialize=_optional_text)
+    )
+    # The job stands for a URL whose NZB SABnzbd could not fetch.
+    url_fetch: bool = field(
+        metadata=field_options(alias="report", deserialize=_is_url_fetch)
+    )
+    password: str | None = field(
+        repr=False, metadata=field_options(deserialize=_optional_text)
+    )
+    md5sum: str | None = field(metadata=field_options(deserialize=_optional_text))
+    # SABnzbd can download the job again.
+    can_retry: bool = field(metadata=field_options(alias="retry", deserialize=_flag))
+    stages: list[HistoryStage] = field(metadata=field_options(alias="stage_log"))
+    # SABnzbd 4.0 does not send the fields below.
+    duplicate_key: str | None = field(
+        default=None, metadata=field_options(deserialize=_optional_text)
+    )
+    archived: bool = field(
+        default=False, metadata=field_options(alias="archive", deserialize=_flag)
+    )
+    time_added: datetime | None = field(
+        default=None, metadata=field_options(deserialize=_timestamp)
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class History(SabnzbdModel):
+    """Response of the history mode.
+
+    jobs has the jobs in post-processing, in the order in which SABnzbd
+    processes them, and then the finished jobs, the newest first.
+    """
+
+    version: str
+    # Number that SABnzbd raises with every change of the history. It starts
+    # again when SABnzbd restarts.
+    last_update: int = field(metadata=field_options(alias="last_history_update"))
+    # All jobs that match the filters of the request.
+    matched_jobs: int = field(metadata=field_options(alias="noofslots"))
+    # Those of them in post-processing. None before SABnzbd sent it.
+    post_processing_jobs: int | None = field(
+        default=None, metadata=field_options(alias="ppslots")
+    )
+    jobs: list[HistoryJob] = field(metadata=field_options(alias="slots"))
 
 
 @dataclass(frozen=True, kw_only=True)

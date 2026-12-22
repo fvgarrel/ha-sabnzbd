@@ -8,6 +8,20 @@
         "default": "mdi:play"
       }
     },
+    "event": {
+      "download": {
+        "default": "mdi:tray-arrow-down",
+        "state_attributes": {
+          "event_type": {
+            "default": "mdi:tray-arrow-down",
+            "state": {
+              "completed": "mdi:check-circle-outline",
+              "failed": "mdi:alert-circle-outline"
+            }
+          }
+        }
+      }
+    },
     "number": {
       "speed_limit": {
         "default": "mdi:speedometer"

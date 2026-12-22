@@ -83,6 +83,19 @@
         "name": "Resume"
       }
     },
+    "event": {
+      "download": {
+        "name": "Download",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "completed": "Completed",
+              "failed": "Failed"
+            }
+          }
+        }
+      }
+    },
     "number": {
       "speed_limit": {
         "name": "Speed limit"
