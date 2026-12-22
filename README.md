@@ -1,16 +1,22 @@
 # SABnzbd for Home Assistant
 
 Custom integration for [SABnzbd](https://sabnzbd.org/), the Usenet downloader, distributed through the Home Assistant
-Marketplace. It needs SABnzbd 4.0 or newer, on any platform, including the SABnzbd app for Home Assistant.
-
-Use it, for example, to:
-
-- show the download speed and the queue on a dashboard, with its own [card](#queue-card),
-- pause downloads or limit their speed while you stream or work,
-- get notified when a download is done or failed, or a new release of SABnzbd is out.
+Marketplace. It lets you monitor and control your downloads.
 
 It offers the features of the `sabnzbd` integration that ships with Home Assistant Core and more. It uses its own
 domain, `ha_sabnzbd`, so it works next to the built-in integration and does not replace it.
+
+## Use cases
+
+- Show the queue and the download speed on a dashboard, with its own [card](#queue-card).
+- Pause the downloads or limit their speed while you stream or work, so they do not take up your bandwidth.
+- Get notified when a download is done or failed, when disk space runs low or when a new release of SABnzbd is out.
+
+## Prerequisites
+
+1. You need SABnzbd 4.0 or newer, on any platform, including the SABnzbd app for Home Assistant. Older versions are
+   not supported.
+2. In SABnzbd, go to **Config → General → Security** and copy the **API Key**, not the **NZB Key**.
 
 ## Installation
 
@@ -19,47 +25,69 @@ domain, `ha_sabnzbd`, so it works next to the built-in integration and does not 
 1. Select the button above, or add `fvgarrel/ha-sabnzbd` with the category **Integration** as a custom repository
    in the Marketplace. Custom repositories need the Marketplace to be connected to GitHub.
 2. Install **SABnzbd** and restart Home Assistant.
-3. Add the integration:
 
-   [![Open your Home Assistant instance and start setting up SABnzbd.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ha_sabnzbd)
-
-   Or go to **Settings → Devices & services → Add integration** and pick the **SABnzbd** entry of this
-   integration, not the built-in one with the same name.
-
-To install it manually, copy `custom_components/ha_sabnzbd` into the `custom_components` folder of your
-configuration instead of steps 1 and 2, and restart Home Assistant.
+To install it manually instead, copy `custom_components/ha_sabnzbd` into the `custom_components` folder of your
+configuration and restart Home Assistant.
 
 To switch from the built-in integration, add this one, change your dashboards and automations to its entities, and
 then delete the entry of the built-in integration.
 
 ## Configuration
 
+[![Open your Home Assistant instance and start setting up SABnzbd.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ha_sabnzbd)
+
+Select the button above, or go to **Settings → Devices & services → Add integration** and pick the **SABnzbd** entry of
+this integration, not the built-in one with the same name.
+
 | Field | Description |
 | --- | --- |
 | Host or URL | Host name or IP address with port, such as `nas.local:8080`, or the URL of the web interface. Without `http://` or `https://`, HTTPS is tried first, then HTTP. |
-| API key | The API key from **Config → General → Security** in SABnzbd, not the NZB key |
+| API key | The API key from the [prerequisites](#prerequisites) |
 | Verify SSL certificate | Turn it off for a self-signed certificate, which SABnzbd uses by default for HTTPS. |
 
-To change these later, open the entry under **Settings → Devices & services → SABnzbd** and select
-**Reconfigure**.
+To change these later, open the entry and select **Reconfigure**.
 
 SABnzbd servers in the same network are discovered and only need the API key. SABnzbd in a Docker container with
 a bridge network is usually not discovered; add it by its address.
 
-## Entities
+## Supported functionality
+
+### Sensors
+
+| Sensor | Description |
+| --- | --- |
+| Status | `idle`, `paused` or `downloading` |
+| Speed | Current download speed |
+| Queue, Left to download | Size of the jobs in the queue, and what is left of them |
+| Queue count | Number of jobs in the queue |
+| Time left | Time until the queue is downloaded at the current speed |
+| Free disk space, Total disk space | Disk with the folder for completed downloads |
+| Free disk space (temporary folder), Total disk space (temporary folder) | Disk with the folder for incomplete downloads |
+| Overall total | Downloaded in total |
+| Daily total, Weekly total, Monthly total | Downloaded in this period, disabled by default |
+
+### Other entities
 
 | Entity | Description |
 | --- | --- |
-| Status, Speed (sensors) | State of the downloader and the current download speed |
-| Queue, Left to download, Queue count (sensors) | Size of the jobs in the queue, what is left of them, and their number |
-| Time left (sensor) | Time until the queue is downloaded at the current speed |
-| Daily, Weekly, Monthly and Overall total (sensors) | Downloaded amount; only the overall total is enabled by default |
-| Free and Total disk space (sensors) | Disk of the completed and of the temporary download folder |
-| Warnings (binary sensor) | On while SABnzbd shows warnings or errors |
+| Warnings (binary sensor) | On while SABnzbd shows warnings or errors, for example about low disk space |
 | Download (event) | Fires `completed` or `failed` when SABnzbd is done with a job, with its `id`, `name`, `category`, `size` in bytes, `path` and `error` |
-| Pause, Resume (buttons) | Pause or resume the downloads |
+| Pause, Resume (buttons) | Pause or resume all downloads |
 | Speed limit (number) | Percentage of the maximum line speed; 0 removes the limit |
 | Software (update) | Shows a new release of SABnzbd |
+
+### Queue card
+
+The dashboard card shows the queue with the progress of each job, including the post-processing, and a button to
+pause and resume. The integration loads it on its own. Add it with **Add card → SABnzbd queue**, or in YAML:
+
+```yaml
+type: custom:sabnzbd-queue-card
+# All optional:
+config_entry: 01KCKWS9RD5N1J8Y6FJ0R0PA5T # the first SABnzbd by default
+title: Downloads # SABnzbd by default
+max_jobs: 5 # 1 to 50, 5 by default
+```
 
 ## Actions
 
@@ -83,24 +111,11 @@ All actions need the SABnzbd server as `config_entry_id`, which you pick from a 
 
 If SABnzbd cannot fetch an added NZB, the action does not fail, but the **Download** event fires with `failed`.
 
-## Queue card
-
-The dashboard card shows the queue with the progress of each job, including the post-processing, and a button to
-pause and resume. The integration loads it on its own. Add it with **Add card → SABnzbd queue**, or in YAML:
-
-```yaml
-type: custom:sabnzbd-queue-card
-# All optional:
-config_entry: 01KCKWS9RD5N1J8Y6FJ0R0PA5T # the first SABnzbd by default
-title: Downloads # SABnzbd by default
-max_jobs: 5 # 1 to 50, 5 by default
-```
-
 ## Examples
 
 Change the entity IDs, and the ID of the config entry, to yours.
 
-Send a notification for each download:
+### Get notified about each download
 
 ```yaml
 triggers:
@@ -123,7 +138,7 @@ mode: queued
 max: 50
 ```
 
-Limit the speed to 30 % when your working day starts:
+### Limit the speed when your working day starts
 
 ```yaml
 triggers:
@@ -137,7 +152,7 @@ actions:
       value: 30
 ```
 
-Pause the downloads for two hours when you start a movie:
+### Pause the downloads for two hours when you start a movie
 
 ```yaml
 triggers:
@@ -172,7 +187,7 @@ release check every hour. While a queue card is visible, it gets the queue every
 
 | Problem | Solution |
 | --- | --- |
-| Cannot connect to SABnzbd | Check the address and port in a browser. |
+| Cannot connect to SABnzbd | Check that SABnzbd runs, and that the address with the port opens in a browser. For the SABnzbd app for Home Assistant, use `a02368d7-sabnzbd:8080` instead of `localhost`. |
 | The SSL certificate of SABnzbd is not valid | Turn off **Verify SSL certificate** for a self-signed certificate. |
 | Invalid API key, or this is the NZB key | Copy the **API Key**, not the **NZB Key**, from **Config → General → Security**. |
 | SABnzbd does not accept the host name in the URL | Add the host name to `host_whitelist` in **Config → Special**, or use the IP address. |
@@ -183,11 +198,13 @@ release check every hour. While a queue card is visible, it gets the queue every
 For anything else, enable debug logging on the entry, reproduce the problem and open an
 [issue](https://github.com/fvgarrel/ha-sabnzbd/issues) with the log and the diagnostics.
 
-## Removal
+## Removing the integration
 
 1. Go to **Settings → Devices & services → SABnzbd**, open the menu (⋮) of the entry and select **Delete**.
 2. Remove **SABnzbd** in the Marketplace, or delete `custom_components/ha_sabnzbd` for a manual installation, and
    restart Home Assistant.
+
+Nothing needs to be changed in SABnzbd.
 
 ## Development
 
