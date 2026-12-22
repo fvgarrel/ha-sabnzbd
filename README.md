@@ -71,10 +71,24 @@ a bridge network is usually not discovered; add it by its address.
 | Entity | Description |
 | --- | --- |
 | Warnings (binary sensor) | On while SABnzbd shows warnings or errors, for example about low disk space |
-| Download (event) | Fires `completed` or `failed` when SABnzbd is done with a job, with its `id`, `name`, `category`, `size` in bytes, `path` and `error` |
+| Download (event) | Fires when a download is done or failed, see [Download event](#download-event) |
 | Pause, Resume (buttons) | Pause or resume all downloads |
 | Speed limit (number) | Percentage of the maximum line speed; 0 removes the limit |
 | Software (update) | Shows a new release of SABnzbd |
+
+### Download event
+
+The event entity fires once for each job, after its post-processing. The event type is `completed` or `failed`, and the
+attributes describe the job:
+
+| Attribute | Description |
+| --- | --- |
+| `id` | ID of the job, the same as in the [actions](#actions) |
+| `name` | Name of the job |
+| `category` | Category of the job, empty for the default one |
+| `size` | Downloaded size in bytes |
+| `path` | Folder or file with the download, as SABnzbd sees it; empty if there is none |
+| `error` | Why the job failed, empty for a completed one |
 
 ### Queue card
 
@@ -109,7 +123,12 @@ All actions need the SABnzbd server as `config_entry_id`, which you pick from a 
 `name`, `position`, `status`, `priority`, `category`, `labels`, `progress` in percent, `size`, `size_left`,
 `time_left` and `added`. Sizes are in bytes, the speed in bytes per second and times left in seconds.
 
-If SABnzbd cannot fetch an added NZB, the action does not fail, but the **Download** event fires with `failed`.
+- The `status` of a job is `downloading`, `queued`, `paused`, `grabbing` (fetching the NZB), `checking`,
+  `propagating` (waiting for the propagation delay) or `fetching` (extra repair files).
+- The `priority` is `force`, `repair`, `high`, `normal` or `low`.
+
+If SABnzbd cannot fetch an added NZB, the action does not fail, but the [Download event](#download-event) fires with
+`failed`.
 
 ## Examples
 
