@@ -63,6 +63,9 @@
           "paused": "mdi:pause-circle-outline"
         }
       },
+      "time_left": {
+        "default": "mdi:timer-sand"
+      },
       "total_disk_space": {
         "default": "mdi:harddisk"
       },
